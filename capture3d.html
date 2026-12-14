@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EasyLEDMap 3D capture</title>
+<meta name="description" content="Measure the 3D position of every LED on an object from phone video.">
+<meta name="theme-color" content="#1d2327">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/capture.css">
+</head>
+<body>
+<header class="bar">
+  <div class="brand" aria-label="EasyLEDMap"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>EasyLEDMap</span><span class="pill">3D capture</span></div>
+  <input id="projectName" class="project-name" aria-label="Project name" spellcheck="false" value="Untitled capture">
+  <span id="saveState" class="save-state" aria-live="polite"></span>
+  <div class="bar-actions">
+    <a class="btn ghost" id="link2d" href="index.html">2D map</a>
+    <span class="sep"></span>
+    <button id="btnNew" class="btn ghost">New</button>
+    <button id="btnOpen" class="btn ghost">Open</button>
+    <button id="btnSave" class="btn">Save project</button>
+  </div>
+</header>
+
+<main class="work cap">
+  <aside class="side left" id="side">
+    <details class="sec" id="secWled" open>
+      <summary>WLED</summary>
+      <div class="form">
+        <label>Address<input id="fHost" placeholder="192.168.1.50 or tree.local" spellcheck="false" autocomplete="off"></label>
+        <div class="sec-actions inline"><button class="btn tiny" id="btnConnect">Check connection</button><span class="fine" id="connState"></span></div>
+        <div id="connWarn" class="warn-list"></div>
+        <div class="row2">
+          <label>LED count<input id="fCount" type="number" min="1" max="4096" step="1" inputmode="numeric"></label>
+          <label>Time per LED<span class="unit" data-u="ms"><input id="fPeriod" type="number" min="150" max="2000" step="10" inputmode="numeric"></span></label>
+        </div>
+        <div class="row2">
+          <label>Brightness<span class="unit" data-u="/255"><input id="fBri" type="number" min="1" max="255" step="1" inputmode="numeric"></span></label>
+          <label>Colour<input id="fColor" type="color"></label>
+        </div>
+        <div class="row2 test">
+          <label>Test LED<input id="fTest" type="number" min="0" step="1" value="0" inputmode="numeric"></label>
+          <button class="btn tiny" id="btnTest" title="Light this LED for 2 seconds, then put WLED back">Light it</button>
+        </div>
+        <p class="fine" id="runLength"></p>
+      </div>
+    </details>
+
+    <details class="sec" id="secSessions" open>
+      <summary>Sessions and views</summary>
+      <div id="sessionList" class="sessions"></div>
+      <div class="sec-actions"><button class="btn tiny" id="btnAddSession">Add session</button></div>
+    </details>
+  </aside>
+
+  <section class="stage">
+    <div class="viewbar" id="viewBar"></div>
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="canvas" tabindex="0" aria-label="Detections in this view"></canvas>
+      <div class="empty" id="empty">
+        <div class="empty-card">
+          <h1>Map LEDs in 3D from video</h1>
+          <ol class="steps">
+            <li>Enter your WLED address and LED count, and check the connection.</li>
+            <li>Put the phone on a tripod, start recording, then press <b>Run capture</b>. Each LED lights in turn.</li>
+            <li>Stop recording, move the tripod, add a view, and run again. Five or six views round the object is good.</li>
+            <li>Attach each video to its view. The tool finds every LED in it.</li>
+          </ol>
+          <p class="fine">Lock focus and exposure, turn video stabilisation off, and use the same lens for every view. Nothing is uploaded: videos stay on this computer.</p>
+        </div>
+      </div>
+      <div class="run" id="runOverlay" hidden>
+        <div class="run-card">
+          <div class="run-big" id="runBig"></div>
+          <div class="run-text" id="runText"></div>
+          <div class="meter"><i id="runMeter"></i></div>
+          <button class="btn" id="btnStopRun">Stop</button>
+        </div>
+      </div>
+      <div class="viewopts" id="viewOpts">
+        <label title="Dim the picture so the marks read clearly">Picture <input type="range" id="photoDim" min="0" max="100" value="70"></label>
+        <label title="LEDs below this confidence count as missing">Min. confidence <input type="range" id="minConf" min="0" max="95" step="5" value="30"><output id="minConfOut">0.30</output></label>
+        <label><input type="checkbox" id="showLabels" checked> Numbers</label>
+      </div>
+      <div class="hint" id="hint" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <aside class="side right" id="sideRight">
+    <details class="sec" open>
+      <summary>This view</summary>
+      <div class="form" id="viewForm"></div>
+    </details>
+  </aside>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="fileVideo" accept="video/*,.mov,.mp4,.m4v,.webm" hidden>
+<input type="file" id="fileProject" accept=".json,application/json" hidden>
+
+<script src="js/capture.js"></script>
+<script src="js/wled.js"></script>
+<script src="js/video3d.js"></script>
+<script src="js/capture-app.js"></script>
+</body>
+</html>

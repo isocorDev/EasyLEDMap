@@ -8,7 +8,7 @@ You add a photo, trace the path the data takes, and the tool counts and places t
 it. Then you mark dead pixels, name groups, and export. Everything runs in the browser. Photos
 are never uploaded.
 
-Status: version 0.2. It was built for S-type (bendable) strips with 5050 LEDs. There are two
+Status: version 0.3. It was built for S-type (bendable) strips with 5050 LEDs. There are two
 ways to map: photograph the LEDs lit, which is the most accurate, or trace an unlit strip by
 hand. See [What it does not do yet](#what-it-does-not-do-yet).
 
@@ -17,7 +17,8 @@ hand. See [What it does not do yet](#what-it-does-not-do-yet).
 - **Online:** open https://isocordev.github.io/EasyLEDMap/. After the first visit it also
   works with no network, and Chrome or Edge can install it as an app.
 - **From a file:** download `dist/easyledmap.html` and double-click it. It is the whole tool in
-  one file, so it is the easy choice for a job site with no internet.
+  one file, so it is the easy choice for a job site with no internet. 3D capture is
+  `dist/easyledmap-3d.html`.
 - **From source:** `python3 -m http.server 8765` in this folder, then open
   http://localhost:8765.
 
@@ -48,6 +49,28 @@ left out when they are much larger than an LED.
 
 Lit in a single colour instead? The LEDs are still found, but ordered by nearest neighbour.
 Select the true first pixel and choose a reorder button.
+
+## 3D capture (early)
+
+For LEDs on a 3D object, such as bulbs on a Christmas tree. Open **3D capture** from the header,
+or `capture3d.html`. It drives WLED one LED at a time while a phone films from a tripod, then
+finds every LED in each video.
+
+1. Enter the WLED address and LED count, and choose **Check connection**. **Light it** flashes
+   one LED so you can check the numbering.
+2. Start recording, then choose **Run capture**. After a 5 second countdown WLED flashes, lights
+   each LED in turn, and flashes again. WLED's own state is put back afterwards.
+3. Move the tripod, add a view, and repeat. Five or six views round the object is good.
+4. Attach each video to its view. Click any mark to drop or keep it.
+
+What it does now: the sequencer, video import and per-view detection, to a fraction of a pixel.
+The 3D solve, registering two sessions (for example a tree pulled away from a wall and then put
+back), reference points and XYZ exports come next. The plan is in
+[docs/3d-capture.md](docs/3d-capture.md).
+
+The browser will not let an `https://` page talk to WLED, so run captures from
+`dist/easyledmap-3d.html` opened from disk, or from a local server. Video import works anywhere.
+On iPhone, record with Formats set to Most Compatible, Lock Camera on, and stabilisation off.
 
 ## Map an unlit strip by tracing
 
@@ -152,7 +175,8 @@ run on hardware by the tool's authors for every configuration: read it before yo
 - Rows and turns are guessed from the shape of the strip. It is a first pass to correct.
 - Flattened photos show as LED positions only in the Layout tab. The photo is not warped.
 - No snapping of two photos of one panel onto each other. Align them by hand in Layout.
-- No DXF import, no power injection planner, no video or 3D capture.
+- No DXF import and no power injection planner.
+- 3D capture finds LEDs in each view but does not yet solve their 3D positions.
 - Touch works for viewing and simple edits. Dense editing wants a mouse or trackpad.
 
 ## Develop
@@ -164,7 +188,8 @@ npm test           # counting, exporters, and a compile check of generated code 
 npm run serve      # in one terminal
 npm run test:ui    # in another: browser tests, needs Playwright
 python3 tools/make_fixture.py   # redraws the generated test photos
-npm run build      # writes dist/easyledmap.html
+npm run build      # writes dist/easyledmap.html and dist/easyledmap-3d.html
+python3 tools/make_capture_fixture.py   # redraws the synthetic capture video
 ```
 
 To publish on GitHub Pages: Settings, Pages, deploy from the `main` branch, root folder.
