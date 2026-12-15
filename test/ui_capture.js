@@ -46,7 +46,7 @@ const wled = http.createServer((req, res) => {
 
   // ---- decode the fixture video in a second view ----
   const fx = JSON.parse(fs.readFileSync(FIX + '.json', 'utf8'));
-  await page.click('text=Add view');
+  await page.click('text=Add tripod view');
   await page.evaluate(fx => { const v = LM.captureApp.api.curView(); v.log = { events: fx.log, opts: fx.opts, at: new Date().toISOString(), transport: 'http', warnings: [], late: 0 }; }, fx);
   await page.evaluate(() => { LM.captureApp.S.pickFor = LM.captureApp.api.curView().id; });
   await page.setInputFiles('#fileVideo', FIX + '.mp4');

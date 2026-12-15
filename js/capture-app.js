@@ -1,7 +1,7 @@
 /* EasyLEDMap 3D capture: application. */
 (function () {
   'use strict';
-  const { capture: C, wled: WL, video3d: V } = window.LM;
+  const { capture: C, wled: WL, video3d: V, walk3d: WK } = window.LM;
   const $ = id => document.getElementById(id);
   function h(tag, attrs, ...kids) {
     const el = document.createElement(tag);
@@ -20,12 +20,13 @@
   let _id = 0; const uid = p => p + Date.now().toString(36).slice(-5) + (++_id).toString(36);
 
   /* ------------------------------------------------------------------ model */
-  function newView(n) { return { id: uid('v'), name: 'View ' + n, log: null, video: null, work: null, flashes: null, rate: 1, drift: null, dets: null, over: {}, bg: null, warnings: [] }; }
+  function newWalk(n) { return { id: uid('v'), kind: 'walk', name: 'Walk-around ' + n, pattern: null, video: null, work: null, walk: null, keys: [], warnings: [] }; }
+  function newView(n) { return { id: uid('v'), kind: 'tripod', name: 'View ' + n, log: null, video: null, work: null, flashes: null, rate: 1, drift: null, dets: null, over: {}, bg: null, warnings: [] }; }
   function newSession(n) { return { id: uid('s'), name: 'Session ' + n, views: [newView(1)] }; }
   function newProject() {
-    return { format: 'easyledmap-3d', version: 1, name: 'Untitled capture', wled: { host: '' }, seq: { count: 200, period: 300, bri: 64, color: '#ffffff' }, minConf: 0.3, sessions: [newSession(1)] };
+    return { format: 'easyledmap-3d', version: 1, name: 'Untitled capture', wled: { host: '' }, seq: { count: 200, period: 300, bri: 64, color: '#ffffff' }, walk: { period: 200 }, minConf: 0.3, sessions: [newSession(1)] };
   }
-  const S = { project: newProject(), view: null, images: new Map(), files: new Map(), cam: { x: 0, y: 0, z: 1 }, hover: null, busy: null, abort: null, conn: null, info: null, connWarn: [] };
+  const S = { keyIdx: 0, project: newProject(), view: null, images: new Map(), files: new Map(), cam: { x: 0, y: 0, z: 1 }, hover: null, busy: null, abort: null, conn: null, info: null, connWarn: [] };
   window.LM.captureApp = { S };
 
   const allViews = () => S.project.sessions.flatMap(s => s.views.map(v => ({ s, v })));
@@ -33,7 +34,7 @@
   const sessionOf = v => S.project.sessions.find(s => s.views.includes(v));
   const hexToRgb = x => { const m = /^#?([0-9a-f]{6})$/i.exec(x || ''); const n = m ? parseInt(m[1], 16) : 0xffffff; return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
   const seqOpts = () => { const q = S.project.seq; return { count: Math.max(1, q.count | 0), period: Math.max(100, +q.period || 300), bri: Math.max(1, Math.min(255, q.bri | 0)), color: hexToRgb(q.color) }; };
-  const isOk = (v, d) => { if (!d) return false; const o = v.over && v.over[d.i]; if (o != null) return o; return !d.noFrames && d.conf >= S.project.minConf; };
+  const isOk = (v, d) => { if (!d) return false; if (d.walk) return true; const o = v.over && v.over[d.i]; if (o != null) return o; return !d.noFrames && d.conf >= S.project.minConf; };
   function ranges(list) {
     const out = []; let a = null, b = null;
     for (const i of list) { if (a == null) { a = b = i; continue; } if (i === b + 1) { b = i; continue; } out.push(a === b ? '' + a : a + '-' + b); a = b = i; }
@@ -41,6 +42,12 @@
     return out.join(', ');
   }
   function viewStats(v) {
+    if (v.kind === 'walk') {
+      if (!v.walk) return null;
+      const got = new Set(v.walk.perId.map(p => p[0])), total = v.walk.count, missing = [];
+      for (let i = 0; i < total; i++) if (!got.has(i)) missing.push(i);
+      return { found: got.size, total, missing };
+    }
     if (!v.dets) return null;
     const found = v.dets.filter(d => isOk(v, d)), missing = v.dets.filter(d => !isOk(v, d)).map(d => d.i);
     return { found: found.length, total: v.dets.length, missing };
@@ -58,7 +65,7 @@
   function load(p) {
     if (!p || p.format !== 'easyledmap-3d') throw new Error('Not an EasyLEDMap 3D capture project.');
     const base = newProject();
-    S.project = Object.assign(base, p, { wled: Object.assign(base.wled, p.wled), seq: Object.assign(base.seq, p.seq) });
+    S.project = Object.assign(base, p, { wled: Object.assign(base.wled, p.wled), seq: Object.assign(base.seq, p.seq), walk: Object.assign(base.walk, p.walk) });
     if (!S.project.sessions.length) S.project.sessions.push(newSession(1));
     S.images.clear(); S.files.clear();
     S.view = allViews()[0].v.id;
@@ -136,6 +143,7 @@
       const views = h('div', { class: 'views' });
       for (const v of s.views) {
         const st = viewStats(v), chips = h('div', { class: 'chips' });
+        if (v.kind === 'walk') chips.append(h('span', { class: 'chip', title: 'Handheld walk-around with the colour code', text: 'walk' }));
         if (v.log) chips.append(h('span', { class: 'chip ok', title: 'Capture run logged', text: 'run' }));
         if (v.video) chips.append(h('span', { class: 'chip ok', title: v.video.name, text: 'video' }));
         if (st) chips.append(h('span', { class: 'chip ' + (st.found / st.total > 0.6 ? 'ok' : 'warn'), title: `${st.found} of ${st.total} LEDs found`, text: `${st.found}/${st.total}` }));
@@ -148,7 +156,9 @@
           h('input', { class: 'name', value: s.name, 'aria-label': 'Session name', onchange: e => { s.name = e.target.value.trim() || 'Session ' + (si + 1); save(); renderViewBar(); } }),
           S.project.sessions.length > 1 ? h('button', { class: 'icon', title: 'Remove this session', onclick: () => removeSession(s) }, '×') : null),
         views,
-        h('button', { class: 'btn tiny add-view', onclick: () => { const v = newView(s.views.length + 1); s.views.push(v); selectView(v.id); save(); } }, 'Add view')));
+        h('div', { class: 'btnrow add-view' },
+          h('button', { class: 'btn tiny', title: 'One LED at a time, camera on a tripod', onclick: () => { const v = newView(s.views.filter(x => x.kind !== 'walk').length + 1); s.views.push(v); selectView(v.id); save(); } }, 'Add tripod view'),
+          h('button', { class: 'btn tiny', title: 'All LEDs play a colour code while you walk round with the camera', onclick: () => { const v = newWalk(s.views.filter(x => x.kind === 'walk').length + 1); s.views.push(v); selectView(v.id); save(); } }, 'Add walk-around'))));
     });
   }
   function removeView(s, v) {
@@ -170,14 +180,23 @@
   function renderViewBar() {
     const v = curView(), s = v && sessionOf(v), bar = $('viewBar'); bar.replaceChildren();
     if (!v) return;
+    $('minConf').parentElement.hidden = v.kind === 'walk';
     const st = viewStats(v);
     bar.append(h('b', { text: `${s.name} / ${v.name}` }));
-    if (st) bar.append(h('span', { class: 'fine', text: `${st.found} of ${st.total} LEDs found. Click a mark to drop or keep it.` }));
+    if (v.kind === 'walk' && st) {
+      const n = v.keys.length, k = v.keys[S.keyIdx];
+      const go = d => { S.keyIdx = Math.max(0, Math.min(n - 1, S.keyIdx + d)); renderViewBar(); draw(); };
+      bar.append(h('span', { class: 'fine', text: `${st.found} of ${st.total} LEDs identified.` }),
+        h('span', { class: 'keynav' }, h('button', { class: 'btn tiny', disabled: S.keyIdx <= 0, onclick: () => go(-1), 'aria-label': 'Previous still' }, '\u2039'),
+          h('span', { text: `Still ${S.keyIdx + 1} of ${n}${k ? `, ${k.t.toFixed(1)} s` : ''}` }),
+          h('button', { class: 'btn tiny', disabled: S.keyIdx >= n - 1, onclick: () => go(1), 'aria-label': 'Next still' }, '\u203a')));
+    } else if (st) bar.append(h('span', { class: 'fine', text: `${st.found} of ${st.total} LEDs found. Click a mark to drop or keep it.` }));
     else if (v.log) bar.append(h('span', { class: 'fine', text: 'Captured. Attach the video next.' }));
   }
   function renderView() {
     const v = curView(), f = $('viewForm'); f.replaceChildren();
     if (!v) return;
+    if (v.kind === 'walk') return renderWalk(v, f);
     f.append(h('label', {}, 'Name', h('input', { value: v.name, onchange: e => { v.name = e.target.value.trim() || v.name; renderSessions(); renderViewBar(); save(); } })));
 
     // 1. Capture
@@ -222,6 +241,86 @@
   }
 
   /* ------------------------------------------------------------- capture */
+  function renderWalk(v, f) {
+    f.append(h('label', {}, 'Name', h('input', { value: v.name, onchange: e => { v.name = e.target.value.trim() || v.name; renderSessions(); renderViewBar(); save(); } })));
+    f.append(h('div', { class: 'step-title', text: '1. Play the colour code' }));
+    f.append(h('p', { class: 'note', text: 'Every LED repeats its own number in red, green and blue, with a white flash at the start of each round. It plays until you stop it. Lock exposure low enough that each LED is a small coloured dot.' }));
+    f.append(h('label', {}, 'Time per colour', h('span', { class: 'unit', 'data-u': 'ms' }, h('input', { type: 'number', min: 100, max: 1000, step: 10, value: S.project.walk.period, onchange: e => { S.project.walk.period = Math.max(100, +e.target.value | 0); renderView(); save(); } }))));
+    const code = window.LM.coded.makeCode(seqOpts().count);
+    f.append(h('p', { class: 'fine', text: `${code.slots} colours a round, so each LED shows its number every ${(code.slots * S.project.walk.period / 1000).toFixed(1)} s. Walk slowly: an LED must stay in view for a whole round to be read.` }));
+    if (v.pattern) f.append(h('p', { class: 'note', text: `Played ${new Date(v.pattern.at).toLocaleString()} for ${v.pattern.seconds.toFixed(0)} s at ${v.pattern.rate.toFixed(1)} colours a second${v.pattern.late ? `, ${v.pattern.late} late` : ''}.` }));
+    f.append(h('div', { class: 'btnrow' }, h('button', { class: 'btn ' + (v.walk ? '' : 'primary'), disabled: !!S.busy, onclick: () => playPattern(v) }, 'Play pattern')));
+    f.append(h('div', { class: 'step-title', text: '2. Video' }));
+    if (v.video) f.append(h('p', { class: 'note', text: `${v.video.name}, ${v.video.w} x ${v.video.h}, ${v.video.duration.toFixed(1)} s${v.video.fps ? `, ${v.video.fps.toFixed(0)} fps` : ''}` }));
+    f.append(h('p', { class: 'fine', text: 'Reading plays the video at half speed so no frame is missed. Keep this tab visible.' }));
+    const row = h('div', { class: 'btnrow' }, h('button', { class: 'btn ' + (!v.walk ? 'primary' : ''), disabled: !!S.busy, onclick: () => { S.pickFor = v.id; $('fileVideo').value = ''; $('fileVideo').click(); } }, v.video ? 'Replace video' : 'Attach video'));
+    if (S.files.has(v.id) && !S.busy) row.append(h('button', { class: 'btn', onclick: () => decodeWalkView(v, S.files.get(v.id)) }, 'Read again'));
+    f.append(row);
+    if (S.busy && S.busy.view === v.id && S.busy.kind === 'decode') {
+      f.append(h('div', { class: 'meter' }, h('i', { id: 'decMeter', style: `width:${Math.round(S.busy.frac * 100)}%` })));
+      f.append(h('p', { class: 'fine', id: 'decText', text: S.busy.text || '' }));
+      f.append(h('button', { class: 'btn tiny', onclick: () => S.abort && S.abort.abort() }, 'Stop'));
+    }
+    const st = viewStats(v);
+    if (st) {
+      const w = v.walk;
+      f.append(h('div', { class: 'step-title', text: '3. LEDs identified' }));
+      const dl = h('dl', { class: 'stat' }), add = (k, val) => dl.append(h('dt', { text: k }), h('dd', { text: val }));
+      add('Identified', `${st.found} of ${st.total}`);
+      add('Sightings', `${w.obs.length.toLocaleString()} across ${v.video.frames} frames`);
+      add('Rounds found', String(w.stats.cycles));
+      add('Codes read', `${w.stats.codesRead.toLocaleString()} (${w.stats.codesFailed} failed the check)`);
+      add('Frames a colour', String(w.stats.slotFrames));
+      add('Spots a frame', String(w.stats.blobsPerFrame));
+      if (v.video.skipped) add('Frames skipped', String(v.video.skipped));
+      f.append(dl);
+      for (const x of v.warnings || []) f.append(h('p', { class: 'note warn', text: x }));
+      if (st.missing.length) f.append(h('div', { class: 'fine', text: 'Never identified:' }), h('div', { class: 'missing', text: ranges(st.missing) }));
+      const few = w.perId.filter(p => p[1] < 30).map(p => p[0]);
+      if (few.length) f.append(h('div', { class: 'fine', text: 'Seen in fewer than 30 frames:' }), h('div', { class: 'missing', text: ranges(few) }));
+    }
+  }
+  async function playPattern(v) {
+    if (S.busy) return;
+    let c; try { c = conn(); } catch (e) { toast(explain(e)); return; }
+    const ov = $('runOverlay'), big = $('runBig'), text = $('runText'), meter = $('runMeter');
+    const ac = new AbortController(); S.abort = ac; S.busy = { view: v.id, kind: 'run' };
+    ov.hidden = false; meter.parentElement.hidden = true; big.textContent = '0'; text.textContent = 'Starting the pattern';
+    renderView();
+    try {
+      const count = seqOpts().count;
+      const r = await WL.runPattern(c, count, { period: S.project.walk.period, bri: seqOpts().bri }, {
+        signal: ac.signal,
+        onSlot: p => { big.textContent = Math.floor(p.seconds) + ' s'; text.textContent = `Playing the code, ${p.rate.toFixed(1)} colours a second${p.late ? `, ${p.late} late` : ''}. Record and walk slowly round the object, then press Stop.`; }
+      });
+      const sec = r.slots * r.period / 1000;
+      v.pattern = { at: new Date().toISOString(), count, period: r.period, slots: r.slots, seconds: sec, rate: r.slots / Math.max(1e-3, sec), late: r.late, warnings: r.warnings };
+      toast('Pattern stopped and WLED put back. Attach the video next.', 6000);
+    } catch (e) { toast(explain(e), 6000); }
+    ov.hidden = true; meter.parentElement.hidden = false; S.busy = null; S.abort = null; changed();
+  }
+  async function decodeWalkView(v, file) {
+    if (S.busy) return;
+    const count = v.pattern ? v.pattern.count : seqOpts().count;
+    const ac = new AbortController(); S.abort = ac; S.busy = { view: v.id, kind: 'decode', frac: 0, text: 'Opening the video' };
+    renderView();
+    let lastPaint = 0;
+    try {
+      const r = await WK.decodeWalk(file, count, {
+        signal: ac.signal,
+        onProgress: (stage, frac, text) => {
+          S.busy.frac = frac; S.busy.text = text;
+          const now = performance.now(); if (now - lastPaint < 120) return; lastPaint = now;
+          const m = $('decMeter'), t = $('decText'); if (m) m.style.width = Math.round(frac * 100) + '%'; if (t) t.textContent = text;
+        }
+      });
+      Object.assign(v, { video: r.video, work: r.work, keys: r.keys, warnings: r.warnings, walk: { count, obs: r.obs, perId: r.perId, stats: r.stats, colors: r.colors } });
+      S.keyIdx = Math.floor(r.keys.length / 2); S.images.clear();
+      const st = viewStats(v); toast(`${st.found} of ${st.total} LEDs identified in ${v.name}.`);
+    } catch (e) { toast(explain(e), 8000); }
+    S.busy = null; S.abort = null; changed(); fit();
+  }
+
   async function runCapture(v) {
     if (S.busy) return;
     if (v.dets && !confirm('Running again replaces this view’s capture and its LEDs. Go ahead?')) return;
@@ -257,7 +356,7 @@
   /* -------------------------------------------------------------- decode */
   $('fileVideo').addEventListener('change', () => {
     const file = $('fileVideo').files[0], v = allViews().map(e => e.v).find(x => x.id === S.pickFor);
-    if (file && v) { S.files.set(v.id, file); decode(v, file); }
+    if (file && v) { S.files.set(v.id, file); if (v.kind === 'walk') decodeWalkView(v, file); else decode(v, file); }
   });
   async function decode(v, file) {
     if (S.busy) return;
@@ -286,9 +385,11 @@
   let dpr = 1, drawQ = false;
   function resize() { const r = cv.getBoundingClientRect(); dpr = window.devicePixelRatio || 1; cv.width = Math.max(1, r.width * dpr); cv.height = Math.max(1, r.height * dpr); draw(); }
   function img(v) {
-    if (!v || !v.bg) return null;
-    let im = S.images.get(v.id);
-    if (!im) { im = new Image(); im.onload = draw; im.src = v.bg; S.images.set(v.id, im); }
+    const key = v && v.kind === 'walk' ? v.keys[S.keyIdx] : null, src = v && (v.kind === 'walk' ? key && key.src : v.bg);
+    if (!src) return null;
+    const ik = v.id + (key ? ':' + S.keyIdx : '');
+    let im = S.images.get(ik);
+    if (!im) { im = new Image(); im.onload = draw; im.src = src; S.images.set(ik, im); }
     return im.complete && im.naturalWidth ? im : null;
   }
   function fit() {
@@ -300,14 +401,20 @@
   const toScreen = (x, y) => [(x - S.cam.x) * S.cam.z, (y - S.cam.y) * S.cam.z];
   const fromScreen = (x, y) => [x / S.cam.z + S.cam.x, y / S.cam.z + S.cam.y];
   function draw() { if (drawQ) return; drawQ = true; requestAnimationFrame(() => { drawQ = false; paint(); }); }
+  /** What to draw: a tripod view's detections, or the LEDs identified in a walk-around keyframe. */
+  function marks(v) {
+    if (v.kind !== 'walk') return v.dets || [];
+    const k = v.keys && v.keys[S.keyIdx]; if (!k || !v.walk) return [];
+    return v.walk.obs.filter(o => o[0] === k.f).map(o => ({ i: o[1], x: o[2], y: o[3], conf: 1, walk: true }));
+  }
   function paint() {
     const v = curView();
-    $('empty').hidden = !!(v && (v.dets || v.log)) || allViews().some(e => e.v.log || e.v.dets);
+    $('empty').hidden = allViews().some(e => e.v.log || e.v.dets || e.v.pattern || e.v.walk) || !!(v && v.kind === 'walk');
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
     if (!v || !v.work) {
       if (v && $('empty').hidden) {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#9aa6a0'; ctx.font = '15px system-ui, sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(S.busy && S.busy.view === v.id ? 'Reading the video...' : 'Attach this view’s video to see the LEDs it found.', cv.width / dpr / 2, cv.height / dpr / 2);
+        ctx.fillText(S.busy && S.busy.view === v.id && S.busy.kind === 'decode' ? 'Reading the video...' : v.kind === 'walk' ? 'Play the pattern, film a slow walk round the object, then attach the video.' : 'Attach this view’s video to see the LEDs it found.', cv.width / dpr / 2, cv.height / dpr / 2);
       }
       return;
     }
@@ -318,7 +425,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const labels = $('showLabels').checked, rad = Math.max(3, Math.min(9, 6 * Math.sqrt(S.cam.z)));
     ctx.font = '11px ui-monospace, Menlo, Consolas, monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    for (const d of v.dets || []) {
+    for (const d of marks(v)) {
       if (d.x == null) continue;
       const ok = isOk(v, d), hand = v.over && v.over[d.i] != null;
       if (!ok && !hand && d.conf < 0.05) continue;   // nothing there: the brightest speck of noise
@@ -332,9 +439,9 @@
     }
   }
   function detAt(sx, sy) {
-    const v = curView(); if (!v || !v.dets) return null;
+    const v = curView(); if (!v) return null;
     let best = null, bd = 14 * 14;
-    for (const d of v.dets) { if (d.x == null || (d.conf < 0.05 && !(v.over && v.over[d.i] != null))) continue; const [x, y] = toScreen(d.x, d.y), dd = (x - sx) ** 2 + (y - sy) ** 2; if (dd < bd) { bd = dd; best = d; } }
+    for (const d of marks(v)) { if (d.x == null || (d.conf < 0.05 && !(v.over && v.over[d.i] != null))) continue; const [x, y] = toScreen(d.x, d.y), dd = (x - sx) ** 2 + (y - sy) ** 2; if (dd < bd) { bd = dd; best = d; } }
     return best;
   }
   let drag = null;
@@ -350,14 +457,14 @@
     if (hv !== S.hover) {
       S.hover = hv; draw();
       const v = curView();
-      $('hint').replaceChildren(...(d ? [h('span', { text: `LED ${d.i}: confidence ${d.conf.toFixed(2)}${d.ratio != null ? `, next blob ${Math.round(d.ratio * 100)}% as bright` : ''}. ${isOk(v, d) ? 'Click to drop it.' : 'Click to keep it.'}` })] : []));
+      $('hint').replaceChildren(...(d && d.walk ? [h('span', { text: `LED ${d.i}` })] : d ? [h('span', { text: `LED ${d.i}: confidence ${d.conf.toFixed(2)}${d.ratio != null ? `, next blob ${Math.round(d.ratio * 100)}% as bright` : ''}. ${isOk(v, d) ? 'Click to drop it.' : 'Click to keep it.'}` })] : []));
     }
   });
   cv.addEventListener('pointerup', e => {
     const dr = drag; drag = null;
     if (!dr || dr.moved) return;
     const d = detAt(e.offsetX, e.offsetY), v = curView();
-    if (!d || !v) return;
+    if (!d || !v || d.walk) return;
     const want = !isOk(v, d);
     v.over = v.over || {};
     const auto = !d.noFrames && d.conf >= S.project.minConf;

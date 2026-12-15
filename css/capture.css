@@ -22,12 +22,15 @@ a.btn { text-decoration: none; display: inline-block; color: inherit; }
 .chip.ok { border-color: var(--accent); color: var(--accent); }
 .chip.warn { border-color: #c98a00; color: #9a6a00; }
 .session .add-view { margin: 0 4px 6px; }
+.vrow .chip:not(.ok):not(.warn) { border-style: dashed; }
 .name { border: 1px solid transparent; background: transparent; padding: 2px 4px; border-radius: 4px; min-width: 0; width: 100%; font-weight: 550; }
 .name:hover, .name:focus { border-color: var(--rule); background: var(--field); }
 
 .viewbar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; color: var(--stage-ink); font-size: 13px; flex: none; min-height: 38px; }
 .viewbar b { font-weight: 650; }
 .viewbar .fine { color: #9aa6a0; }
+.keynav { margin-left: auto; display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.keynav .btn { background: #2b3236; color: #fff; border-color: #4d585d; }
 
 .stat { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .stat dt { color: var(--muted); } .stat dd { margin: 0; }

@@ -108,6 +108,52 @@
     } finally { await conn.send(restoreMsg(saved)); }
   }
 
+  /** One message that sets every LED to its colour for slot `s` of the walk-around code. */
+  function msgSlot(segs, code, s, bri) {
+    const K = root.LM.coded, cls = K.slotClasses(code, s), by = new Map();
+    const hexOf = c => K.RGB[c].map(v => Math.round(v * bri / 255).toString(16).padStart(2, '0')).join('').toUpperCase();
+    const hx = [0, 1, 2, 3].map(hexOf);
+    for (let g = 0; g < code.count; g++) {
+      const f = C.segFor(segs, g); if (!f) continue;
+      if (!by.has(f.id)) by.set(f.id, []);
+      by.get(f.id).push(f.local, hx[cls[g]]);
+    }
+    return { transition: 0, seg: [...by].map(([id, i]) => ({ id, frz: true, i })) };
+  }
+
+  /**
+   * Play the walk-around colour code until stopped. Brightness is applied to the colours
+   * themselves and WLED's master brightness is set to full, so white and the primaries keep
+   * their ratio. Saves WLED's state first and always puts it back.
+   * hooks.onSlot({ slots, seconds, rate, late }) reports progress.
+   */
+  async function runPattern(conn, count, opts, hooks) {
+    hooks = hooks || {};
+    const K = root.LM.coded, code = K.makeCode(count);
+    const saved = await conn.state(), { segs, warnings } = C.readSegments(saved, count);
+    if (!segs.length) throw new Error('WLED reports no segments with LEDs in them.');
+    const period = Math.max(100, opts.period || 200), bri = Math.max(1, Math.min(255, opts.bri || 64));
+    const msgs = []; for (let s = 0; s < code.slots; s++) msgs.push(msgSlot(segs, code, s, bri));
+    let n = 0, late = 0;
+    try {
+      await conn.send(Object.assign(C.msgAll(segs, [0, 0, 0], 255)));
+      const t0 = performance.now();
+      for (;;) {
+        const due = t0 + n * period, wait = due - performance.now();
+        if (wait < -period * 0.5) late++;
+        await sleep(wait, hooks.signal);
+        await conn.send(msgs[n % code.slots]);
+        n++;
+        if (hooks.onSlot) { const sec = (performance.now() - t0) / 1000; hooks.onSlot({ slots: n, seconds: sec, rate: n / Math.max(1e-3, sec), late }); }
+      }
+    } catch (e) {
+      if (!(e && e.name === 'AbortError')) throw e;
+    } finally {
+      try { await conn.send(restoreMsg(saved)); } catch (_) { /* best effort */ }
+    }
+    return { slots: n, late, period, warnings, code: { count: code.count, D: code.D, slots: code.slots } };
+  }
+
   root.LM = root.LM || {};
-  root.LM.wled = { connect, runSequence, testLed, restoreMsg, cleanHost };
+  root.LM.wled = { connect, runSequence, runPattern, msgSlot, testLed, restoreMsg, cleanHost };
 })(window);

@@ -63,7 +63,12 @@ finds every LED in each video.
 3. Move the tripod, add a view, and repeat. Five or six views round the object is good.
 4. Attach each video to its view. Click any mark to drop or keep it.
 
-What it does now: the sequencer, video import and per-view detection, to a fraction of a pixel.
+Or choose **Add walk-around**: **Play pattern** makes every LED repeat its own number in red,
+green and blue until you stop it, while you film a slow walk round the object by hand. Attach
+the video and the tool follows every LED and reads its number.
+
+What it does now: the sequencer, video import and per-view detection to a fraction of a pixel,
+and walk-around decoding to identified LEDs in every frame.
 The 3D solve, registering two sessions (for example a tree pulled away from a wall and then put
 back), reference points and XYZ exports come next. The plan is in
 [docs/3d-capture.md](docs/3d-capture.md).
@@ -190,6 +195,7 @@ npm run test:ui    # in another: browser tests, needs Playwright
 python3 tools/make_fixture.py   # redraws the generated test photos
 npm run build      # writes dist/easyledmap.html and dist/easyledmap-3d.html
 python3 tools/make_capture_fixture.py   # redraws the synthetic capture video
+python3 tools/make_walk_fixture.py      # redraws the synthetic walk-around video
 ```
 
 To publish on GitHub Pages: Settings, Pages, deploy from the `main` branch, root folder.
