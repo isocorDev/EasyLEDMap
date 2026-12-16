@@ -248,7 +248,11 @@
     f.append(h('label', {}, 'Time per colour', h('span', { class: 'unit', 'data-u': 'ms' }, h('input', { type: 'number', min: 100, max: 1000, step: 10, value: S.project.walk.period, onchange: e => { S.project.walk.period = Math.max(100, +e.target.value | 0); renderView(); save(); } }))));
     const code = window.LM.coded.makeCode(seqOpts().count);
     f.append(h('p', { class: 'fine', text: `${code.slots} colours a round, so each LED shows its number every ${(code.slots * S.project.walk.period / 1000).toFixed(1)} s. Walk slowly: an LED must stay in view for a whole round to be read.` }));
-    if (v.pattern) f.append(h('p', { class: 'note', text: `Played ${new Date(v.pattern.at).toLocaleString()} for ${v.pattern.seconds.toFixed(0)} s at ${v.pattern.rate.toFixed(1)} colours a second${v.pattern.late ? `, ${v.pattern.late} late` : ''}.` }));
+    if (v.pattern) {
+      f.append(h('p', { class: 'note', text: `Played ${new Date(v.pattern.at).toLocaleString()} for ${v.pattern.seconds.toFixed(0)} s at ${v.pattern.rate.toFixed(1)} colours a second${v.pattern.sendMs ? `; WLED took about ${v.pattern.sendMs} ms per update` : ''}.` }));
+      // A 30 fps camera needs about 4 frames of each colour to read it reliably.
+      if (1000 / v.pattern.rate < 130) f.append(h('p', { class: 'note warn', text: `Each colour showed for about ${Math.round(1000 / v.pattern.rate)} ms, which is under 4 frames of 30 fps video. Use 200 ms per colour, or film at 60 fps.` }));
+    }
     f.append(h('div', { class: 'btnrow' }, h('button', { class: 'btn ' + (v.walk ? '' : 'primary'), disabled: !!S.busy, onclick: () => playPattern(v) }, 'Play pattern')));
     f.append(h('div', { class: 'step-title', text: '2. Video' }));
     if (v.video) f.append(h('p', { class: 'note', text: `${v.video.name}, ${v.video.w} x ${v.video.h}, ${v.video.duration.toFixed(1)} s${v.video.fps ? `, ${v.video.fps.toFixed(0)} fps` : ''}` }));
@@ -291,10 +295,15 @@
       const count = seqOpts().count;
       const r = await WL.runPattern(c, count, { period: S.project.walk.period, bri: seqOpts().bri }, {
         signal: ac.signal,
-        onSlot: p => { big.textContent = Math.floor(p.seconds) + ' s'; text.textContent = `Playing the code, ${p.rate.toFixed(1)} colours a second${p.late ? `, ${p.late} late` : ''}. Record and walk slowly round the object, then press Stop.`; }
+        onSlot: p => {
+          big.textContent = Math.floor(p.seconds) + ' s';
+          const slow = p.slots > 10 && 1000 / p.rate > S.project.walk.period * 1.25;
+          text.textContent = `Playing the code, ${p.rate.toFixed(1)} colours a second. WLED takes about ${Math.round(p.sendMs)} ms per update.` +
+            (slow ? ` That is slower than the ${S.project.walk.period} ms asked for, so colours are held longer. That is fine; a longer time per colour would make it steady.` : '') +
+            ' Record and walk slowly round the object, then press Stop.';
+        }
       });
-      const sec = r.slots * r.period / 1000;
-      v.pattern = { at: new Date().toISOString(), count, period: r.period, slots: r.slots, seconds: sec, rate: r.slots / Math.max(1e-3, sec), late: r.late, warnings: r.warnings };
+      v.pattern = { at: new Date().toISOString(), count, period: r.period, slots: r.slots, seconds: r.seconds, rate: r.rate, late: r.late, sendMs: Math.round(r.sendMs), warnings: r.warnings };
       toast('Pattern stopped and WLED put back. Attach the video next.', 6000);
     } catch (e) { toast(explain(e), 6000); }
     ov.hidden = true; meter.parentElement.hidden = false; S.busy = null; S.abort = null; changed();

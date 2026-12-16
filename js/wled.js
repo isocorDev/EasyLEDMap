@@ -134,24 +134,32 @@
     if (!segs.length) throw new Error('WLED reports no segments with LEDs in them.');
     const period = Math.max(100, opts.period || 200), bri = Math.max(1, Math.min(255, opts.bri || 64));
     const msgs = []; for (let s = 0; s < code.slots; s++) msgs.push(msgSlot(segs, code, s, bri));
-    let n = 0, late = 0;
+    // Each colour is held for at least `period` from when it was sent. If WLED answers slower
+    // than that, the pattern runs at WLED's pace instead of rushing to catch up, so no colour is
+    // ever cut short. `late` counts colours that were held noticeably longer than asked.
+    let n = 0, late = 0, t0 = 0, sendMs = 0, last = null;
     try {
       await conn.send(Object.assign(C.msgAll(segs, [0, 0, 0], 255)));
-      const t0 = performance.now();
+      t0 = performance.now();
+      let next = t0;
       for (;;) {
-        const due = t0 + n * period, wait = due - performance.now();
-        if (wait < -period * 0.5) late++;
-        await sleep(wait, hooks.signal);
+        await sleep(next - performance.now(), hooks.signal);
+        const ts = performance.now();
+        if (last != null && ts - last > period * 1.25) late++;
+        last = ts;
         await conn.send(msgs[n % code.slots]);
-        n++;
-        if (hooks.onSlot) { const sec = (performance.now() - t0) / 1000; hooks.onSlot({ slots: n, seconds: sec, rate: n / Math.max(1e-3, sec), late }); }
+        const done = performance.now();
+        sendMs += done - ts; n++;
+        next = Math.max(next + period, ts + period, done);
+        if (hooks.onSlot) { const sec = (done - t0) / 1000; hooks.onSlot({ slots: n, seconds: sec, rate: n / Math.max(1e-3, sec), late, sendMs: sendMs / n }); }
       }
     } catch (e) {
       if (!(e && e.name === 'AbortError')) throw e;
     } finally {
       try { await conn.send(restoreMsg(saved)); } catch (_) { /* best effort */ }
     }
-    return { slots: n, late, period, warnings, code: { count: code.count, D: code.D, slots: code.slots } };
+    const seconds = t0 ? (performance.now() - t0) / 1000 : 0;
+    return { slots: n, late, period, seconds, rate: n / Math.max(1e-3, seconds), sendMs: n ? sendMs / n : 0, warnings, code: { count: code.count, D: code.D, slots: code.slots } };
   }
 
   root.LM = root.LM || {};
