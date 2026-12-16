@@ -1,0 +1,1805 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EasyLEDMap 3D capture</title>
+<meta name="description" content="Measure the 3D position of every LED on an object from phone video.">
+<meta name="theme-color" content="#1d2327">
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiMyMjI4MmIiLz48cGF0aCBkPSJNMTggMjBoMjh2MjRIMTgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzVkNjk2MyIgc3Ryb2tlLXdpZHRoPSIyIi8+PGNpcmNsZSBjeD0iMTgiIGN5PSIyMCIgcj0iNyIgZmlsbD0iI2ZmNGZhMyIvPjxjaXJjbGUgY3g9IjQ2IiBjeT0iMjAiIHI9IjciIGZpbGw9IiMxOWMzZTYiLz48Y2lyY2xlIGN4PSI0NiIgY3k9IjQ0IiByPSI3IiBmaWxsPSIjZmZiMDAwIi8+PGNpcmNsZSBjeD0iMTgiIGN5PSI0NCIgcj0iNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOWFhNmEwIiBzdHJva2Utd2lkdGg9IjIiLz48L3N2Zz4K">
+<style>
+/* EasyLEDMap. System fonts only so the tool works with no network. */
+:root {
+  --paper: #eef0ec; --panel: #f8f9f6; --ink: #18211d; --muted: #5d6963; --rule: #ced4cc;
+  --accent: #0e6a5b; --accent-ink: #ffffff; --accent-soft: #d9ebe6; --stage: #22282b; --stage-ink: #e8ece9;
+  --danger: #b3261e; --warn-bg: #fff4d6; --warn-ink: #5c4300; --field: #ffffff;
+  --r: 6px; --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --paper: #171c1e; --panel: #1e2427; --ink: #e6ebe8; --muted: #9aa6a0; --rule: #333c40; --accent: #3fbfa6; --accent-ink: #062019; --accent-soft: #1d3a34; --stage: #111517; --field: #151a1c; --warn-bg: #3a2f10; --warn-ink: #f3dc9a; --danger: #ff8a80; }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { font: 14px/1.4 var(--font); color: var(--ink); background: var(--paper); display: flex; flex-direction: column; overflow: hidden; -webkit-text-size-adjust: 100%; }
+button, input, select { font: inherit; color: inherit; }
+h1, h2, p { margin: 0; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.bar { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--rule); background: var(--panel); flex: none; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 700; letter-spacing: 0.01em; white-space: nowrap; }
+.brand-mark { display: grid; grid-template-columns: repeat(2, 7px); gap: 3px; }
+.brand-mark i { width: 7px; height: 7px; border-radius: 50%; background: #ff4fa3; }
+.brand-mark i:nth-child(2) { background: #19c3e6; } .brand-mark i:nth-child(3) { background: #ffb000; } .brand-mark i:nth-child(4) { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
+.project-name { flex: 0 1 260px; min-width: 80px; border: 1px solid transparent; background: transparent; padding: 5px 8px; border-radius: var(--r); font-weight: 600; }
+.project-name:hover, .project-name:focus { border-color: var(--rule); background: var(--field); }
+.save-state { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1 1 0; min-width: 0; }
+.bar-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.sep { width: 1px; height: 20px; background: var(--rule); margin: 0 4px; }
+
+.btn { border: 1px solid var(--rule); background: var(--field); padding: 6px 12px; border-radius: var(--r); cursor: pointer; white-space: nowrap; }
+.btn:hover:not(:disabled) { border-color: var(--muted); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn.ghost { border-color: transparent; background: transparent; }
+.btn.ghost:hover:not(:disabled) { background: var(--accent-soft); border-color: transparent; }
+.btn.tiny { padding: 3px 8px; font-size: 12.5px; }
+.btn.big { padding: 10px 18px; font-size: 15px; }
+.btn.danger { color: var(--danger); }
+
+.work { flex: 1; display: grid; grid-template-columns: 68px minmax(0, 1fr) 320px; min-height: 0; }
+.rail { display: flex; flex-direction: column; gap: 4px; padding: 8px 6px; border-right: 1px solid var(--rule); background: var(--panel); overflow-y: auto; }
+.tool { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px; border: 1px solid transparent; border-radius: var(--r); background: transparent; cursor: pointer; font-size: 11px; line-height: 1.15; text-align: center; color: var(--muted); }
+.tool svg { width: 22px; height: 22px; fill: currentColor; }
+.tool:hover { background: var(--accent-soft); color: var(--ink); }
+.tool.on { background: var(--accent); color: var(--accent-ink); }
+.tool.small { padding: 5px 2px; font-size: 13px; color: var(--ink); border-color: var(--rule); }
+.rail-gap { flex: 1; min-height: 8px; }
+
+.stage { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--stage); }
+.tabs { display: flex; gap: 2px; padding: 6px 8px 0; background: var(--stage); overflow-x: auto; flex: none; scrollbar-width: thin; }
+.tab { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: var(--r) var(--r) 0 0; background: transparent; color: #aab4af; border: 1px solid transparent; border-bottom: 0; cursor: pointer; white-space: nowrap; font-size: 13px; }
+.tab:hover { color: #fff; }
+.tab.on { background: #343c40; color: #fff; border-color: #485257; }
+.tab .n { font-variant-numeric: tabular-nums; opacity: 0.7; font-size: 12px; }
+.tab.add { color: #7fd6c4; }
+.tab.layout { margin-left: auto; }
+.tab input { background: #1a1f22; color: #fff; border: 1px solid #5a666b; border-radius: 4px; padding: 1px 4px; width: 130px; }
+.canvas-wrap { position: relative; flex: 1; min-height: 0; border-top: 1px solid #485257; }
+#canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline-offset: -2px; }
+.hint { position: absolute; left: 10px; right: 10px; bottom: 10px; pointer-events: none; display: flex; justify-content: center; }
+.hint > span { background: rgba(16, 20, 22, 0.88); color: #f1f4f2; padding: 7px 12px; border-radius: 999px; font-size: 13px; max-width: 100%; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset; }
+.hint kbd { font: 12px var(--mono); background: rgba(255, 255, 255, 0.14); border-radius: 4px; padding: 0 4px; }
+.viewopts, .pathopts { position: absolute; top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: rgba(16, 20, 22, 0.86); color: #e8ece9; padding: 5px 10px; border-radius: var(--r); font-size: 12.5px; }
+.viewopts { right: 8px; } .pathopts { left: 8px; max-width: calc(100% - 16px); }
+.viewopts label, .pathopts label { display: flex; align-items: center; gap: 5px; }
+.viewopts select { background: #2b3236; color: #fff; border: 1px solid #4d585d; border-radius: 4px; padding: 1px 4px; }
+.viewopts input[type=range] { width: 70px; accent-color: #7fd6c4; }
+.pathopts .btn { background: #2b3236; color: #fff; border-color: #4d585d; }
+.pathopts .btn.primary { background: #3fbfa6; color: #062019; border-color: #3fbfa6; }
+.pathopts .leg { font-variant-numeric: tabular-nums; color: #ffd98a; min-width: 0; }
+.pathopts:not([hidden]) ~ .viewopts { top: auto; bottom: 48px; }
+
+.empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; background: var(--stage); }
+.empty.drag { background: #1d3a34; }
+.empty-card { max-width: 520px; color: var(--stage-ink); }
+.empty-card h1 { font-size: 28px; line-height: 1.15; font-weight: 700; margin-bottom: 12px; letter-spacing: -0.01em; }
+.empty-card p { color: #b9c3be; font-size: 15px; }
+.empty-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0 14px; }
+.empty .btn:not(.primary) { background: transparent; color: #fff; border-color: #5a666b; }
+.empty .btn.primary { background: #3fbfa6; border-color: #3fbfa6; color: #062019; }
+.fine { font-size: 12.5px !important; color: var(--muted); }
+.empty .fine { color: #8f9b95; }
+
+.side { border-left: 1px solid var(--rule); background: var(--panel); overflow-y: auto; min-height: 0; }
+.sec { border-bottom: 1px solid var(--rule); }
+.sec > summary { padding: 9px 12px; font-weight: 650; cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; user-select: none; }
+.sec > summary::-webkit-details-marker { display: none; }
+.sec > summary::before { content: ""; width: 6px; height: 6px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); transition: transform 0.12s; }
+.sec[open] > summary::before { transform: rotate(45deg); }
+.count { font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12.5px; margin-left: auto; }
+.form { padding: 2px 12px 12px; display: grid; gap: 8px; }
+.form.pad { padding: 12px 16px 16px; }
+.form label { display: grid; gap: 3px; font-size: 12.5px; color: var(--muted); }
+.form label.check { display: flex; align-items: center; gap: 7px; color: var(--ink); font-size: 13px; }
+.form input:not([type=checkbox]):not([type=range]), .form select { width: 100%; border: 1px solid var(--rule); border-radius: var(--r); padding: 5px 8px; background: var(--field); color: var(--ink); min-width: 0; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.unit { position: relative; display: block; }
+.unit::after { content: attr(data-u); position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 12px; pointer-events: none; }
+.unit input { padding-right: 30px !important; }
+.power { font-size: 12.5px; color: var(--ink); background: var(--accent-soft); border-radius: var(--r); padding: 8px 10px; display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
+.power b { font-weight: 650; }
+.power .fine { color: var(--muted); }
+.btnrow { display: flex; flex-wrap: wrap; gap: 6px; }
+.sec-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 12px; }
+.form .sec-actions { padding: 4px 0 0; }
+.note { font-size: 12.5px; color: var(--muted); }
+.note.warn { background: var(--warn-bg); color: var(--warn-ink); padding: 6px 8px; border-radius: var(--r); }
+
+.list { display: grid; gap: 2px; padding: 0 6px 8px; }
+.list.groups { max-height: 260px; overflow-y: auto; }
+.item { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 4px 6px; border-radius: var(--r); border: 1px solid transparent; }
+.item:hover { background: var(--accent-soft); }
+.item.on { border-color: var(--accent); background: var(--accent-soft); }
+.item .dot { width: 12px; height: 12px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; }
+.item .name { border: 1px solid transparent; background: transparent; padding: 2px 4px; border-radius: 4px; min-width: 0; width: 100%; font-weight: 550; }
+.item .name:hover, .item .name:focus { border-color: var(--rule); background: var(--field); }
+.item .meta { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.item .pin { width: 44px; border: 1px solid var(--rule); border-radius: 4px; padding: 1px 4px; background: var(--field); text-align: right; }
+.icon { border: 0; background: transparent; cursor: pointer; padding: 2px 5px; border-radius: 4px; color: var(--muted); font-size: 13px; line-height: 1; }
+.icon:hover { background: var(--rule); color: var(--ink); }
+.strip-more { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); }
+.empty-note { padding: 2px 12px 12px; color: var(--muted); font-size: 12.5px; }
+
+.dlg { border: 1px solid var(--rule); border-radius: 10px; padding: 0; background: var(--panel); color: var(--ink); width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px); }
+.dlg.wide { width: min(1080px, calc(100vw - 24px)); height: min(760px, calc(100vh - 24px)); }
+.dlg::backdrop { background: rgba(10, 14, 16, 0.55); }
+.dlg[open] { display: flex; flex-direction: column; }
+.dlg-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--rule); flex: none; }
+.dlg-head h2 { font-size: 17px; }
+.export { display: grid; grid-template-columns: 330px minmax(0, 1fr); min-height: 0; flex: 1; }
+.export-opts { border-right: 1px solid var(--rule); overflow-y: auto; padding: 12px 0; display: flex; flex-direction: column; gap: 10px; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 0 12px; border: 1px solid var(--rule); border-radius: var(--r); overflow: hidden; }
+.seg button { border: 0; background: var(--field); padding: 7px 4px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--rule); }
+.seg button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.warn-list { display: grid; gap: 6px; padding: 0 12px; }
+.export-go { padding: 0 12px; display: grid; gap: 6px; }
+.export-files { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.file-tabs { display: flex; gap: 4px; padding: 10px 12px 0; overflow-x: auto; flex: none; }
+.file-tabs button { border: 1px solid var(--rule); border-bottom: 0; background: transparent; padding: 5px 9px; border-radius: var(--r) var(--r) 0 0; cursor: pointer; font: 12.5px var(--mono); white-space: nowrap; color: var(--muted); }
+.file-tabs button.on { background: var(--field); color: var(--ink); }
+.preview { flex: 1; margin: 0 12px; border: 1px solid var(--rule); background: var(--field); overflow: auto; padding: 10px 12px; font: 12px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; min-height: 120px; border-radius: 0 var(--r) var(--r) var(--r); }
+.preview img { max-width: 100%; height: auto; display: block; background: #000; }
+.file-actions { display: flex; gap: 6px; padding: 10px 12px 12px; flex: none; }
+
+.toast { position: fixed; left: 50%; bottom: 64px; transform: translate(-50%, 20px); background: #101416; color: #fff; padding: 9px 14px; border-radius: var(--r); opacity: 0; pointer-events: none; transition: opacity 0.15s, transform 0.15s; max-width: calc(100vw - 32px); z-index: 50; font-size: 13.5px; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.toast button { margin-left: 10px; background: transparent; color: #7fd6c4; border: 0; cursor: pointer; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+@media (max-width: 860px) {
+  .work { grid-template-columns: 54px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 42%); }
+  .side { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--rule); }
+  .rail { padding: 6px 4px; } .tool span { font-size: 10px; }
+  .bar { flex-wrap: wrap; gap: 6px 8px; padding: 6px 8px; } .save-state { display: none; }
+  .project-name { flex: 1 1 120px; }
+  .bar-actions { gap: 2px; margin-left: 0; flex: 1 1 100%; flex-wrap: wrap; } .bar-actions .sep { display: none; } .btn { padding: 6px 9px; }
+  .viewopts, .pathopts { font-size: 12px; gap: 6px; padding: 4px 6px; } .viewopts input[type=range] { width: 50px; }
+  .export { grid-template-columns: 1fr; grid-template-rows: auto minmax(200px, 1fr); overflow-y: auto; }
+  .export-opts { border-right: 0; border-bottom: 1px solid var(--rule); overflow: visible; }
+  .empty-card h1 { font-size: 22px; }
+}
+
+.tip { font-size: 12.5px; }
+.tip > summary { cursor: pointer; color: var(--accent); padding: 2px 0; }
+.tip .note { margin: 6px 0; }
+</style>
+<style>
+/* EasyLEDMap 3D capture: additions to app.css. */
+.pill { font-weight: 600; font-size: 11.5px; padding: 2px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); letter-spacing: 0.02em; }
+a.btn { text-decoration: none; display: inline-block; color: inherit; }
+.work.cap { grid-template-columns: 300px minmax(0, 1fr) 300px; }
+.side.left { border-left: 0; border-right: 1px solid var(--rule); }
+.sec-actions.inline { padding: 0; align-items: center; }
+.row2.test { align-items: end; }
+.row2.test .btn { justify-self: start; margin-bottom: 1px; }
+.form input[type=color] { width: 100%; height: 30px; border: 1px solid var(--rule); border-radius: var(--r); padding: 2px; background: var(--field); }
+
+.sessions { display: grid; gap: 10px; padding: 0 8px 10px; }
+.session { border: 1px solid var(--rule); border-radius: var(--r); background: var(--field); }
+.session-head { display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 6px; border-bottom: 1px solid var(--rule); }
+.session-head .name { flex: 1; font-weight: 650; }
+.views { display: grid; gap: 1px; padding: 4px; }
+.vrow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; align-items: center; padding: 4px 6px; border-radius: 4px; cursor: pointer; border: 1px solid transparent; }
+.vrow:hover { background: var(--accent-soft); }
+.vrow.on { border-color: var(--accent); background: var(--accent-soft); }
+.vrow .vname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chips { display: flex; gap: 3px; }
+.chip { font-size: 10.5px; padding: 1px 5px; border-radius: 999px; border: 1px solid var(--rule); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.chip.ok { border-color: var(--accent); color: var(--accent); }
+.chip.warn { border-color: #c98a00; color: #9a6a00; }
+.session .add-view { margin: 0 4px 6px; }
+.vrow .chip:not(.ok):not(.warn) { border-style: dashed; }
+.name { border: 1px solid transparent; background: transparent; padding: 2px 4px; border-radius: 4px; min-width: 0; width: 100%; font-weight: 550; }
+.name:hover, .name:focus { border-color: var(--rule); background: var(--field); }
+
+.viewbar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; color: var(--stage-ink); font-size: 13px; flex: none; min-height: 38px; }
+.viewbar b { font-weight: 650; }
+.viewbar .fine { color: #9aa6a0; }
+.keynav { margin-left: auto; display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.keynav .btn { background: #2b3236; color: #fff; border-color: #4d585d; }
+
+.stat { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.stat dt { color: var(--muted); } .stat dd { margin: 0; }
+.missing { font: 12px/1.5 var(--mono); color: var(--ink); background: var(--field); border: 1px solid var(--rule); border-radius: var(--r); padding: 6px 8px; max-height: 120px; overflow: auto; word-break: break-word; }
+.meter { height: 6px; border-radius: 3px; background: var(--rule); overflow: hidden; }
+.meter i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.1s linear; }
+.step-title { font-weight: 650; font-size: 13px; margin-top: 4px; }
+
+.run { position: absolute; inset: 0; display: grid; place-items: center; background: #0d1112; z-index: 5; }
+.run-card { display: grid; gap: 12px; justify-items: center; color: #fff; min-width: 280px; text-align: center; }
+.run-big { font-size: 96px; font-weight: 750; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.run-text { font-size: 15px; color: #c9d2cd; max-width: 420px; }
+.run .meter { width: 280px; background: #343c40; }
+.run .meter i { background: #3fbfa6; }
+.run .btn { background: transparent; color: #fff; border-color: #5a666b; }
+
+ol.steps { color: #d6ddd9; font-size: 15px; padding-left: 20px; margin: 0 0 14px; display: grid; gap: 6px; }
+ol.steps b { color: #fff; }
+
+@media (max-width: 860px) {
+  body { overflow: auto; height: auto; }
+  .work.cap { display: block; overflow: visible; }
+  .work.cap .side { border: 0; border-top: 1px solid var(--rule); overflow: visible; }
+  .work.cap .stage { height: 62vh; min-height: 320px; }
+  .run-big { font-size: 72px; }
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="brand" aria-label="EasyLEDMap"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>EasyLEDMap</span><span class="pill">3D capture</span></div>
+  <input id="projectName" class="project-name" aria-label="Project name" spellcheck="false" value="Untitled capture">
+  <span id="saveState" class="save-state" aria-live="polite"></span>
+  <div class="bar-actions">
+    <a class="btn ghost" id="link2d" href="easyledmap.html">2D map</a>
+    <span class="sep"></span>
+    <button id="btnNew" class="btn ghost">New</button>
+    <button id="btnOpen" class="btn ghost">Open</button>
+    <button id="btnSave" class="btn">Save project</button>
+  </div>
+</header>
+
+<main class="work cap">
+  <aside class="side left" id="side">
+    <details class="sec" id="secWled" open>
+      <summary>WLED</summary>
+      <div class="form">
+        <label>Address<input id="fHost" placeholder="192.168.1.50 or tree.local" spellcheck="false" autocomplete="off"></label>
+        <div class="sec-actions inline"><button class="btn tiny" id="btnConnect">Check connection</button><span class="fine" id="connState"></span></div>
+        <div id="connWarn" class="warn-list"></div>
+        <div class="row2">
+          <label>LED count<input id="fCount" type="number" min="1" max="4096" step="1" inputmode="numeric"></label>
+          <label>Time per LED<span class="unit" data-u="ms"><input id="fPeriod" type="number" min="150" max="2000" step="10" inputmode="numeric"></span></label>
+        </div>
+        <div class="row2">
+          <label>Brightness<span class="unit" data-u="/255"><input id="fBri" type="number" min="1" max="255" step="1" inputmode="numeric"></span></label>
+          <label>Colour<input id="fColor" type="color"></label>
+        </div>
+        <div class="row2 test">
+          <label>Test LED<input id="fTest" type="number" min="0" step="1" value="0" inputmode="numeric"></label>
+          <button class="btn tiny" id="btnTest" title="Light this LED for 2 seconds, then put WLED back">Light it</button>
+        </div>
+        <p class="fine" id="runLength"></p>
+      </div>
+    </details>
+
+    <details class="sec" id="secSessions" open>
+      <summary>Sessions and views</summary>
+      <div id="sessionList" class="sessions"></div>
+      <div class="sec-actions"><button class="btn tiny" id="btnAddSession">Add session</button></div>
+    </details>
+  </aside>
+
+  <section class="stage">
+    <div class="viewbar" id="viewBar"></div>
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="canvas" tabindex="0" aria-label="Detections in this view"></canvas>
+      <div class="empty" id="empty">
+        <div class="empty-card">
+          <h1>Map LEDs in 3D from video</h1>
+          <ol class="steps">
+            <li>Enter your WLED address and LED count, and check the connection.</li>
+            <li>Put the phone on a tripod, start recording, then press <b>Run capture</b>. Each LED lights in turn.</li>
+            <li>Stop recording, move the tripod, add a view, and run again. Five or six views round the object is good.</li>
+            <li>Or choose <b>Add walk-around</b>: every LED plays its own colour code while you film a slow walk round the object by hand.</li>
+            <li>Attach each video to its view. The tool finds every LED in it.</li>
+          </ol>
+          <p class="fine">Lock focus and exposure, turn video stabilisation off, and use the same lens for every view. Nothing is uploaded: videos stay on this computer.</p>
+        </div>
+      </div>
+      <div class="run" id="runOverlay" hidden>
+        <div class="run-card">
+          <div class="run-big" id="runBig"></div>
+          <div class="run-text" id="runText"></div>
+          <div class="meter"><i id="runMeter"></i></div>
+          <button class="btn" id="btnStopRun">Stop</button>
+        </div>
+      </div>
+      <div class="viewopts" id="viewOpts">
+        <label title="Dim the picture so the marks read clearly">Picture <input type="range" id="photoDim" min="0" max="100" value="70"></label>
+        <label title="LEDs below this confidence count as missing">Min. confidence <input type="range" id="minConf" min="0" max="95" step="5" value="30"><output id="minConfOut">0.30</output></label>
+        <label><input type="checkbox" id="showLabels" checked> Numbers</label>
+      </div>
+      <div class="hint" id="hint" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <aside class="side right" id="sideRight">
+    <details class="sec" open>
+      <summary>This view</summary>
+      <div class="form" id="viewForm"></div>
+    </details>
+  </aside>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="fileVideo" accept="video/*,.mov,.mp4,.m4v,.webm" hidden>
+<input type="file" id="fileProject" accept=".json,application/json" hidden>
+
+<script>
+/* EasyLEDMap: 3D capture. The sequence, WLED messages, and decoding of the video frames.
+   Pure functions, no DOM. Runs in the browser and in Node. See docs/3d-capture.md. */
+(function (root) {
+  'use strict';
+
+  /* ---------------------------------------------------------- the sequence */
+  const DEFAULTS = { count: 200, period: 300, leadIn: 1500, flash: 1000, gap: 1000, tail: 500, bri: 64, color: [255, 255, 255] };
+
+  /**
+   * The capture sequence as a list of events. Each event is what WLED shows from time `t` (ms from
+   * the start of the run) until the next event: 'dark', 'flash' (all on) or 'led' (one LED, `i`).
+   */
+  function schedule(opts) {
+    const o = Object.assign({}, DEFAULTS, opts || {}), ev = [];
+    let t = 0;
+    const push = (k, len, i) => { ev.push(i == null ? { k, t } : { k, i, t }); t += len; };
+    push('dark', o.leadIn); push('flash', o.flash); push('dark', o.gap);
+    for (let i = 0; i < o.count; i++) push('led', o.period, i);
+    push('dark', o.gap); push('flash', o.flash); push('dark', o.tail);
+    return { events: ev, total: t, opts: o };
+  }
+
+  /* -------------------------------------------------------- WLED messages */
+  /** Segments that hold LEDs, from a WLED /json/state reply, with problems that break the index. */
+  function readSegments(state, count) {
+    const segs = (state && state.seg || []).filter(s => s && s.stop > s.start)
+      .map(s => ({ id: s.id, start: s.start, stop: s.stop, rev: !!s.rev, mi: !!s.mi, grp: s.grp || 1, spc: s.spc || 0 }))
+      .sort((a, b) => a.start - b.start);
+    const warnings = [];
+    for (const s of segs) {
+      if (s.rev) warnings.push(`Segment ${s.id} is reversed. Turn Reverse off for the capture.`);
+      if (s.mi) warnings.push(`Segment ${s.id} is mirrored. Turn Mirror off for the capture.`);
+      if (s.grp > 1 || s.spc > 0) warnings.push(`Segment ${s.id} uses grouping or spacing. Set grouping to 1 and spacing to 0.`);
+    }
+    for (let k = 1; k < segs.length; k++) if (segs[k].start < segs[k - 1].stop) warnings.push(`Segments ${segs[k - 1].id} and ${segs[k].id} overlap.`);
+    if (count != null) {
+      const missing = [];
+      for (let g = 0; g < count; g++) if (!segFor(segs, g)) missing.push(g);
+      if (missing.length) warnings.push(`${missing.length} of the ${count} LEDs are in no segment (first is ${missing[0]}). Make one segment cover them all, or lower the LED count.`);
+    }
+    return { segs, warnings };
+  }
+  function segFor(segs, g) { for (const s of segs) if (g >= s.start && g < s.stop) return { id: s.id, local: g - s.start }; return null; }
+  const hex = c => c.map(v => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0')).join('').toUpperCase();
+
+  /** Whole object one colour. Unfreezes each segment and sets the Solid effect. */
+  function msgAll(segs, color, bri) {
+    const m = { on: true, transition: 0, seg: segs.map(s => ({ id: s.id, on: true, frz: false, fx: 0, col: [color.slice(0, 3), [0, 0, 0], [0, 0, 0]] })) };
+    if (bri != null) m.bri = bri;
+    return m;
+  }
+  /** Turn LED `prev` off and LED `cur` on, in one message. Either can be null. */
+  function msgStep(segs, prev, cur, color) {
+    const by = new Map();
+    const add = (g, c) => { if (g == null) return; const f = segFor(segs, g); if (!f) return; if (!by.has(f.id)) by.set(f.id, []); by.get(f.id).push(f.local, c); };
+    add(prev, '000000'); add(cur, hex(color));
+    return { transition: 0, seg: [...by].map(([id, i]) => ({ id, frz: true, i })) };
+  }
+  /** The message that puts WLED in the state an event describes. */
+  function msgFor(ev, prevEv, segs, opts) {
+    const o = Object.assign({}, DEFAULTS, opts || {});
+    if (ev.k === 'flash') return msgAll(segs, o.color, o.bri);
+    if (ev.k === 'dark') return msgAll(segs, [0, 0, 0], o.bri);
+    return msgStep(segs, prevEv && prevEv.k === 'led' ? prevEv.i : null, ev.i, o.color);
+  }
+
+  /* -------------------------------------------------------------- timing */
+  /**
+   * Find the two flashes in a brightness trace (one value per frame). Returns each flash's
+   * rising and falling edge in video seconds, the dark and flash levels, and the midpoint level.
+   * Edges are interpolated between the two frames that cross the midpoint.
+   */
+  function findFlashes(times, values) {
+    const n = values.length;
+    if (n < 4) return null;
+    const sorted = Float32Array.from(values).sort();
+    const lo = sorted[Math.floor(n * 0.1)], hi = sorted[Math.floor(n * 0.995)];
+    if (!(hi - lo > 2)) return null;
+    const mid = lo + (hi - lo) * 0.5;
+    const runs = [];
+    let start = -1;
+    for (let k = 0; k <= n; k++) {
+      const up = k < n && values[k] > mid;
+      if (up && start < 0) start = k;
+      if (!up && start >= 0) { runs.push([start, k - 1]); start = -1; }
+    }
+    const edge = (a, b) => { const va = values[a], vb = values[b]; const f = vb === va ? 0.5 : (mid - va) / (vb - va); return times[a] + (times[b] - times[a]) * Math.max(0, Math.min(1, f)); };
+    const flashes = runs.map(([a, b]) => ({
+      rise: a > 0 ? edge(a - 1, a) : times[a], fall: b < n - 1 ? edge(b, b + 1) : times[b],
+      cutStart: a === 0, cutEnd: b === n - 1
+    })).filter(f => f.fall - f.rise > 0.25);
+    if (!flashes.length) return null;
+    return { lo, hi, mid, start: flashes[0], end: flashes.length > 1 ? flashes[flashes.length - 1] : null, count: flashes.length };
+  }
+
+  /**
+   * Map from sequence time (ms, as in the log or the nominal schedule) to video time (s).
+   * The start flash anchors it. With an end flash too, `drift` is how far the end flash landed
+   * from where a 1:1 rate puts it (ms), and the rate is fitted unless `opts.fitRate` is false.
+   * Phone and computer clocks agree to well under a frame over a minute, so a large drift means
+   * a wrong video or log, or an end flash read from skipped frames, not a rate to correct.
+   */
+  function timeMap(events, flashes, opts) {
+    const fitRate = !(opts && opts.fitRate === false);
+    const fl = events.filter(e => e.k === 'flash');
+    if (!fl.length || !flashes || !flashes.start) return null;
+    const t0 = fl[0].t, v0 = flashes.start.rise;
+    let rate = 1, drift = null;
+    if (fl.length > 1 && flashes.end && flashes.end !== flashes.start) {
+      const dSeq = (fl[fl.length - 1].t - t0) / 1000, dVid = flashes.end.rise - v0;
+      drift = (dVid - dSeq) * 1000;
+      if (fitRate && dSeq > 1 && Math.abs(dVid / dSeq - 1) < 0.05) rate = dVid / dSeq;
+    }
+    return { toVideo: t => v0 + (t - t0) / 1000 * rate, rate, drift };
+  }
+
+  /** For every LED, the video time window to read it in: the middle of its step. */
+  function stepWindows(events, map, from, to) {
+    from = from == null ? 0.3 : from; to = to == null ? 0.75 : to;
+    const out = [];
+    for (let k = 0; k < events.length; k++) {
+      const e = events[k];
+      if (e.k !== 'led') continue;
+      const next = events[k + 1], a = map.toVideo(e.t), b = map.toVideo(next ? next.t : e.t + 300);
+      out.push({ i: e.i, a: a + (b - a) * from, b: a + (b - a) * to, start: a, end: b });
+    }
+    return out;
+  }
+  /** The window for the dark reference: the middle of the dark gap after the start flash. */
+  function darkWindow(events, map) {
+    const k = events.findIndex(e => e.k === 'flash');
+    if (k < 0 || !events[k + 1] || !events[k + 2]) return null;
+    const a = map.toVideo(events[k + 1].t), b = map.toVideo(events[k + 2].t);
+    return { a: a + (b - a) * 0.3, b: a + (b - a) * 0.85 };
+  }
+  function flashWindow(events, map) {
+    const k = events.findIndex(e => e.k === 'flash');
+    if (k < 0 || !events[k + 1]) return null;
+    const a = map.toVideo(events[k].t), b = map.toVideo(events[k + 1].t);
+    return { a: a + (b - a) * 0.3, b: a + (b - a) * 0.8 };
+  }
+
+  /* ---------------------------------------------------------- detection */
+  /** Brightness (max channel) of an RGBA frame, added into `acc`. */
+  function addFrame(acc, rgba) {
+    for (let i = 0, j = 0; i < acc.length; i++, j += 4) {
+      const r = rgba[j], g = rgba[j + 1], b = rgba[j + 2];
+      acc[i] += r > g ? (r > b ? r : b) : (g > b ? g : b);
+    }
+  }
+  function meanV(rgba) { let s = 0; const n = rgba.length >> 2; for (let j = 0; j < rgba.length; j += 4) { const r = rgba[j], g = rgba[j + 1], b = rgba[j + 2]; s += r > g ? (r > b ? r : b) : (g > b ? g : b); } return s / n; }
+
+  function boxBlur3(src, w, h) {
+    const tmp = new Float32Array(src.length), out = new Float32Array(src.length);
+    for (let y = 0; y < h; y++) { const o = y * w; for (let x = 0; x < w; x++) { const l = x > 0 ? src[o + x - 1] : src[o + x], r = x < w - 1 ? src[o + x + 1] : src[o + x]; tmp[o + x] = (l + src[o + x] + r) / 3; } }
+    for (let y = 0; y < h; y++) { const u = y > 0 ? -w : 0, d = y < h - 1 ? w : 0, o = y * w; for (let x = 0; x < w; x++) out[o + x] = (tmp[o + x + u] + tmp[o + x] + tmp[o + x + d]) / 3; }
+    return out;
+  }
+  /** Median absolute value of a sample of the plane: a robust noise level. */
+  function noiseLevel(P) {
+    const step = Math.max(1, Math.floor(P.length / 20000)), s = [];
+    for (let i = 0; i < P.length; i += step) s.push(Math.abs(P[i]));
+    s.sort((a, b) => a - b);
+    return s[s.length >> 1] * 1.4826;
+  }
+
+  /**
+   * Find the one lit LED in a difference image (step minus background, brightness units).
+   * Returns its sub-pixel centre, peak, size, and a confidence from 0 to 1. A low confidence
+   * means the LED is treated as missing in this view.
+   *   conf = contrast term (peak against noise) x uniqueness term (against the next blob)
+   * The next blob is usually a reflection, or two LEDs when the timing is off.
+   */
+  function findBlob(diff, w, h, opts) {
+    const o = Object.assign({ minPeak: 10, minConf: 0.3 }, opts || {});
+    const B = boxBlur3(diff, w, h), noise = Math.max(0.5, noiseLevel(B));
+    let pk = -Infinity, pi = 0;
+    for (let i = 0; i < B.length; i++) if (B[i] > pk) { pk = B[i]; pi = i; }
+    const px = pi % w, py = (pi / w) | 0;
+    // Region: connected pixels above half the peak, within a bounded radius.
+    const thr = pk * 0.5, maxR = Math.max(12, Math.round(Math.min(w, h) * 0.04));
+    const seen = new Uint8Array(B.length), stack = [pi]; seen[pi] = 1;
+    let sw = 0, sx = 0, sy = 0, area = 0, rMax = 0;
+    while (stack.length) {
+      const i = stack.pop(), x = i % w, y = (i / w) | 0, v = B[i] - thr;
+      sw += v; sx += v * x; sy += v * y; area++;
+      rMax = Math.max(rMax, Math.hypot(x - px, y - py));
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const j = ny * w + nx;
+        if (seen[j] || B[j] <= thr || Math.abs(nx - px) > maxR || Math.abs(ny - py) > maxR) continue;
+        seen[j] = 1; stack.push(j);
+      }
+    }
+    const cx = sx / sw, cy = sy / sw;
+    // Next blob: the highest point outside a guard ring round this one.
+    const guard = Math.max(8, rMax * 3), g2 = guard * guard;
+    let pk2 = 0, p2 = -1;
+    for (let i = 0; i < B.length; i++) {
+      if (B[i] <= pk2) continue;
+      const x = i % w, y = (i / w) | 0;
+      if ((x - cx) * (x - cx) + (y - cy) * (y - cy) < g2) continue;
+      pk2 = B[i]; p2 = i;
+    }
+    const snr = pk / noise, ratio = pk > 0 ? pk2 / pk : 1;
+    const cContrast = Math.max(0, Math.min(1, (snr - 5) / 15));
+    const cUnique = Math.max(0, Math.min(1, (1 - ratio) / 0.5));
+    const conf = pk < o.minPeak ? 0 : cContrast * cUnique;
+    return {
+      x: cx, y: cy, peak: pk, area, snr, ratio, conf, ok: conf >= o.minConf,
+      second: p2 >= 0 ? { x: p2 % w, y: (p2 / w) | 0, peak: pk2 } : null
+    };
+  }
+
+  /**
+   * Streaming decoder for one view. Feed it frames in time order once the windows are known.
+   * Each LED is read against a local background: per pixel, the lower of the two neighbouring
+   * steps (neither has this LED lit), or the dark frame at the ends. That cancels slow changes
+   * in room light. Call `finish()` after the last frame.
+   */
+  function makeDecoder(w, h, windows, dark, opts) {
+    const n = w * h, steps = windows.slice().sort((p, q) => p.a - q.a);
+    const avg = new Array(steps.length).fill(undefined), results = new Array(steps.length).fill(null);
+    let k = 0, cur = null, curN = 0;
+    function decode(pos) {
+      if (pos < 0 || pos >= steps.length || results[pos]) return;
+      const A = avg[pos], i = steps[pos].i;
+      if (!A) { results[pos] = { i, ok: false, conf: 0, frames: 0, noFrames: true }; return; }
+      const prev = avg[pos - 1] || null, next = avg[pos + 1] || null, D = new Float32Array(n);
+      for (let p = 0; p < n; p++) {
+        let bg;
+        if (prev && next) bg = Math.min(prev[p], next[p]);
+        else if (prev || next) bg = Math.min((prev || next)[p], dark ? dark[p] : Infinity);
+        else bg = dark ? dark[p] : 0;
+        D[p] = A[p] - bg;
+      }
+      const r = findBlob(D, w, h, opts);
+      r.i = i; r.frames = A.frames;
+      results[pos] = r;
+    }
+    function closeStep() {
+      if (cur && curN) { for (let p = 0; p < n; p++) cur[p] /= curN; cur.frames = curN; avg[k] = cur; } else avg[k] = null;
+      cur = null; curN = 0;
+      decode(k - 1);
+      if (k >= 2) avg[k - 2] = undefined;   // no longer needed as a neighbour
+      k++;
+    }
+    return {
+      /** Is a frame at video time `t` needed? Closes any steps that `t` has passed. */
+      wants(t) { while (k < steps.length && t > steps[k].b) closeStep(); return k < steps.length && t >= steps[k].a; },
+      add(t, rgba) {
+        if (!this.wants(t)) return;
+        if (!cur) cur = new Float32Array(n);
+        addFrame(cur, rgba); curN++;
+      },
+      finish() {
+        while (k < steps.length) closeStep();
+        decode(steps.length - 1);
+        return results.slice().sort((p, q) => p.i - q.i);
+      },
+      get pending() { return steps.length - k; }
+    };
+  }
+
+  const api = { DEFAULTS, schedule, readSegments, segFor, msgAll, msgStep, msgFor, findFlashes, timeMap, stepWindows, darkWindow, flashWindow, addFrame, meanV, findBlob, makeDecoder };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else { root.LM = root.LM || {}; root.LM.capture = api; }
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* EasyLEDMap: talking to WLED, and running the 3D capture sequence. Browser only. */
+(function (root) {
+  'use strict';
+  const C = root.LM.capture;
+
+  function cleanHost(h) { return String(h || '').trim().replace(/^[a-z]+:\/\//i, '').replace(/\/.*$/, ''); }
+
+  /**
+   * A connection to one WLED controller. JSON over HTTP first. If the browser refuses that (no
+   * reply, or a CORS block), it switches to WLED's WebSocket, which carries the same JSON.
+   */
+  function connect(hostIn) {
+    const host = cleanHost(hostIn), base = 'http://' + host;
+    let mode = 'http', ws = null, wsWait = [];
+    async function http(path, body) {
+      const r = await fetch(base + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' } : { cache: 'no-store' });
+      if (!r.ok) throw new Error(`WLED answered ${r.status} for ${path}`);
+      return r.json();
+    }
+    function openWs() {
+      if (ws && ws.readyState <= 1) return ws.readyState === 1 ? Promise.resolve(ws) : new Promise((res, rej) => { ws.addEventListener('open', () => res(ws), { once: true }); ws.addEventListener('error', rej, { once: true }); });
+      return new Promise((res, rej) => {
+        ws = new WebSocket('ws://' + host + '/ws');
+        const t = setTimeout(() => rej(new Error('No answer from ' + host)), 4000);
+        ws.onopen = () => { clearTimeout(t); res(ws); };
+        ws.onerror = () => { clearTimeout(t); rej(new Error('Could not reach ' + host)); };
+        ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (_) { return; } const w = wsWait; wsWait = []; w.forEach(f => f(m)); };
+      });
+    }
+    async function wsAsk(msg) {
+      const s = await openWs();
+      return new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('WLED did not answer')), 3000); wsWait.push(m => { clearTimeout(t); res(m); }); s.send(JSON.stringify(msg)); });
+    }
+    const conn = {
+      host, get mode() { return mode; },
+      async state() {
+        if (mode === 'http') { try { return await http('/json/state'); } catch (e) { if (!(e instanceof TypeError)) throw e; mode = 'ws'; } }
+        const m = await wsAsk({ v: true }); return m.state || m;
+      },
+      async info() {
+        if (mode === 'http') { try { return await http('/json/info'); } catch (e) { if (!(e instanceof TypeError)) throw e; mode = 'ws'; } }
+        const m = await wsAsk({ v: true }); return m.info || {};
+      },
+      /** Send a state change. Resolves when WLED has taken it (HTTP reply), or once sent (WebSocket). */
+      async send(msg) {
+        if (mode === 'http') { try { await http('/json/state', msg); return; } catch (e) { if (!(e instanceof TypeError)) throw e; mode = 'ws'; } }
+        const s = await openWs(); s.send(JSON.stringify(msg));
+      },
+      close() { if (ws) try { ws.close(); } catch (_) {} }
+    };
+    return conn;
+  }
+
+  /** The saved state, cleaned so sending it back puts WLED as it was without restarting a playlist. */
+  function restoreMsg(saved) {
+    const m = JSON.parse(JSON.stringify(saved || {}));
+    delete m.ps; delete m.pl; delete m.nl; delete m.udpn; delete m.lor;
+    m.transition = 0;
+    if (Array.isArray(m.seg)) m.seg.forEach(s => { s.frz = false; });
+    return m;
+  }
+
+  const sleep = (ms, signal) => new Promise((res, rej) => {
+    if (signal && signal.aborted) return rej(new DOMException('Stopped', 'AbortError'));
+    const t = setTimeout(res, Math.max(0, ms));
+    if (signal) signal.addEventListener('abort', () => { clearTimeout(t); rej(new DOMException('Stopped', 'AbortError')); }, { once: true });
+  });
+
+  /**
+   * Run the capture sequence. Saves WLED's state first and always puts it back.
+   * Returns the log: every event with the time WLED took it (ms from the start of the run).
+   */
+  async function runSequence(conn, opts, hooks) {
+    hooks = hooks || {};
+    const saved = await conn.state(), { segs, warnings } = C.readSegments(saved, opts.count);
+    if (!segs.length) throw new Error('WLED reports no segments with LEDs in them.');
+    const sch = C.schedule(opts), events = sch.events, log = [];
+    let k = 0;
+    try {
+      const t0 = performance.now();
+      for (; k < events.length; k++) {
+        const ev = events[k];
+        await sleep(t0 + ev.t - performance.now(), hooks.signal);
+        const sent = performance.now() - t0;
+        await conn.send(C.msgFor(ev, events[k - 1], segs, sch.opts));
+        const t = performance.now() - t0;
+        log.push(Object.assign({}, ev, { t: Math.round(t * 10) / 10, sent: Math.round(sent * 10) / 10 }));
+        if (hooks.onEvent) hooks.onEvent(ev, k, events.length);
+      }
+    } finally {
+      try { await conn.send(restoreMsg(saved)); } catch (_) { /* best effort */ }
+    }
+    const late = log.filter((e, i) => e.t - events[i].t > (sch.opts.period * 0.5)).length;
+    return {
+      events: log, opts: { count: sch.opts.count, period: sch.opts.period, bri: sch.opts.bri, color: sch.opts.color },
+      transport: conn.mode, segs, warnings, late, at: new Date().toISOString()
+    };
+  }
+
+  /** Light one LED for a moment, then put WLED back. For checking the index before a run. */
+  async function testLed(conn, index, opts, ms) {
+    const saved = await conn.state(), { segs } = C.readSegments(saved);
+    if (!C.segFor(segs, index)) throw new Error(`LED ${index} is in no segment.`);
+    try {
+      await conn.send(C.msgAll(segs, [0, 0, 0], opts.bri));
+      await conn.send(C.msgStep(segs, null, index, opts.color));
+      await sleep(ms || 2000);
+    } finally { await conn.send(restoreMsg(saved)); }
+  }
+
+  /** One message that sets every LED to its colour for slot `s` of the walk-around code. */
+  function msgSlot(segs, code, s, bri) {
+    const K = root.LM.coded, cls = K.slotClasses(code, s), by = new Map();
+    const hexOf = c => K.RGB[c].map(v => Math.round(v * bri / 255).toString(16).padStart(2, '0')).join('').toUpperCase();
+    const hx = [0, 1, 2, 3].map(hexOf);
+    for (let g = 0; g < code.count; g++) {
+      const f = C.segFor(segs, g); if (!f) continue;
+      if (!by.has(f.id)) by.set(f.id, []);
+      by.get(f.id).push(f.local, hx[cls[g]]);
+    }
+    return { transition: 0, seg: [...by].map(([id, i]) => ({ id, frz: true, i })) };
+  }
+
+  /**
+   * Play the walk-around colour code until stopped. Brightness is applied to the colours
+   * themselves and WLED's master brightness is set to full, so white and the primaries keep
+   * their ratio. Saves WLED's state first and always puts it back.
+   * hooks.onSlot({ slots, seconds, rate, late }) reports progress.
+   */
+  async function runPattern(conn, count, opts, hooks) {
+    hooks = hooks || {};
+    const K = root.LM.coded, code = K.makeCode(count);
+    const saved = await conn.state(), { segs, warnings } = C.readSegments(saved, count);
+    if (!segs.length) throw new Error('WLED reports no segments with LEDs in them.');
+    const period = Math.max(100, opts.period || 200), bri = Math.max(1, Math.min(255, opts.bri || 64));
+    const msgs = []; for (let s = 0; s < code.slots; s++) msgs.push(msgSlot(segs, code, s, bri));
+    let n = 0, late = 0;
+    try {
+      await conn.send(Object.assign(C.msgAll(segs, [0, 0, 0], 255)));
+      const t0 = performance.now();
+      for (;;) {
+        const due = t0 + n * period, wait = due - performance.now();
+        if (wait < -period * 0.5) late++;
+        await sleep(wait, hooks.signal);
+        await conn.send(msgs[n % code.slots]);
+        n++;
+        if (hooks.onSlot) { const sec = (performance.now() - t0) / 1000; hooks.onSlot({ slots: n, seconds: sec, rate: n / Math.max(1e-3, sec), late }); }
+      }
+    } catch (e) {
+      if (!(e && e.name === 'AbortError')) throw e;
+    } finally {
+      try { await conn.send(restoreMsg(saved)); } catch (_) { /* best effort */ }
+    }
+    return { slots: n, late, period, warnings, code: { count: code.count, D: code.D, slots: code.slots } };
+  }
+
+  root.LM = root.LM || {};
+  root.LM.wled = { connect, runSequence, runPattern, msgSlot, testLed, restoreMsg, cleanHost };
+})(window);
+</script>
+<script>
+/* EasyLEDMap: decoding a capture video in the browser. See docs/3d-capture.md. */
+(function (root) {
+  'use strict';
+  const C = root.LM.capture;
+
+  const once = (el, ev) => new Promise((res, rej) => {
+    const ok = () => { el.removeEventListener('error', bad); res(); };
+    const bad = () => { el.removeEventListener(ev, ok); rej(new Error('This video cannot be played in this browser. On iPhone, record with Settings > Camera > Formats > Most Compatible.')); };
+    el.addEventListener(ev, ok, { once: true }); el.addEventListener('error', bad, { once: true });
+  });
+
+  /**
+   * Play `video` from `from` to `to` (seconds) at `rate`, calling `onFrame(t)` for every frame the
+   * browser presents. `t` is the frame's own media time. Slow handlers make it skip frames,
+   * which is fine here.
+   */
+  async function play(video, from, to, rate, onFrame, signal) {
+    if (!('requestVideoFrameCallback' in HTMLVideoElement.prototype)) throw new Error('This browser cannot read video frame by frame. Use a current Chrome, Edge, Safari or Firefox.');
+    video.pause();
+    video.playbackRate = rate;
+    if (Math.abs(video.currentTime - from) > 1e-3) { video.currentTime = from; await once(video, 'seeked'); }
+    return new Promise((res, rej) => {
+      let stopped = false, last = -1, watchdog;
+      const stop = err => { if (stopped) return; stopped = true; clearInterval(watchdog); video.pause(); err ? rej(err) : res(); };
+      const cb = (now, meta) => {
+        if (stopped) return;
+        const t = meta.mediaTime;
+        try { if (t > last) { last = t; onFrame(t); } } catch (e) { return stop(e); }
+        if (t >= to || video.ended) return stop();
+        video.requestVideoFrameCallback(cb);
+      };
+      video.requestVideoFrameCallback(cb);
+      video.addEventListener('ended', () => setTimeout(() => stop(), 50), { once: true });
+      if (signal) signal.addEventListener('abort', () => stop(new DOMException('Stopped', 'AbortError')), { once: true });
+      // Browsers stop sending frames to a hidden tab. Say so instead of hanging.
+      let quiet = 0, seen = -1;
+      watchdog = setInterval(() => { if (last === seen) { quiet++; if (quiet > 20 && !document.hidden) stop(new Error('The video stopped playing.')); } else { quiet = 0; seen = last; } }, 500);
+      video.play().catch(stop);
+    });
+  }
+
+  /**
+   * Decode one view's video.
+   *   events: the run's log (or the nominal schedule) as made by LM.capture
+   *   opts.workLong: long side of the working frame in px
+   *   opts.onProgress(stage, fraction, text)
+   * Returns detections in working-frame pixels plus what is needed to check and redo them.
+   */
+  async function decodeView(file, events, opts) {
+    opts = Object.assign({ workLong: 1920, minConf: 0.3 }, opts || {});
+    const prog = opts.onProgress || (() => {}), signal = opts.signal;
+    const url = URL.createObjectURL(file), video = document.createElement('video');
+    video.muted = true; video.playsInline = true; video.preload = 'auto'; video.src = url;
+    // Some browsers only decode frames for a video that is in the page.
+    video.style.cssText = 'position:fixed;left:-10000px;top:0;width:320px;height:180px;opacity:0;pointer-events:none';
+    document.body.append(video);
+    try {
+      await once(video, 'loadedmetadata');
+      const vw = video.videoWidth, vh = video.videoHeight, dur = video.duration;
+      if (!vw || !vh) throw new Error('This video has no picture this browser can read.');
+      const sc = Math.min(1, opts.workLong / Math.max(vw, vh)), W = Math.round(vw * sc), H = Math.round(vh * sc);
+      const tiny = document.createElement('canvas'); tiny.width = 64; tiny.height = Math.max(8, Math.round(64 * vh / vw));
+      const tctx = tiny.getContext('2d', { willReadFrequently: true });
+      const full = document.createElement('canvas'); full.width = W; full.height = H;
+      const fctx = full.getContext('2d', { willReadFrequently: true });
+      const tinyMean = () => { tctx.drawImage(video, 0, 0, tiny.width, tiny.height); return C.meanV(tctx.getImageData(0, 0, tiny.width, tiny.height).data); };
+
+      // Pass 1: a quick look at overall brightness to find the two flashes.
+      const times = [], trace = [];
+      await play(video, 0, dur, 4, t => { times.push(t); trace.push(tinyMean()); prog('scan', t / dur, 'Finding the flashes'); }, signal);
+      let fl = C.findFlashes(times, trace);
+      if (!fl) throw new Error('No flashes found. Was the video recorded while the capture ran, with the tree in frame?');
+      let map = C.timeMap(events, fl, { fitRate: false });
+      if (!map) throw new Error('No flash in the log to line the video up with.');
+
+      // Pass 2: normal speed from just before the start flash. Pin the flash edge to the frame,
+      // then build the dark frame and read every LED.
+      const from = Math.max(0, fl.start.rise - 0.6), wins0 = C.stepWindows(events, map);
+      const lastT = Math.max(wins0.length ? wins0[wins0.length - 1].end + 0.3 : 0, fl.end ? fl.end.rise + 0.6 : 0) || dur;
+      let refined = false, endRefined = false, prevT = null, prevV = null, dw = null, fw = null, dark = null, darkN = 0, dec = null, bg = null, wins = wins0;
+      const n = W * H, dark0 = new Float32Array(n);
+      const grab = () => { fctx.drawImage(video, 0, 0, W, H); return fctx.getImageData(0, 0, W, H).data; };
+      const setup = () => { dw = C.darkWindow(events, map); fw = C.flashWindow(events, map); wins = C.stepWindows(events, map); };
+      setup();
+      await play(video, from, Math.min(dur, lastT), 1, t => {
+        if (!refined) {
+          const v = tinyMean();
+          if (prevV != null && prevV <= fl.mid && v > fl.mid && t > fl.start.rise - 0.6 && t < fl.start.rise + 0.6) {
+            const f = (fl.mid - prevV) / (v - prevV);
+            fl = Object.assign({}, fl, { start: Object.assign({}, fl.start, { rise: prevT + (t - prevT) * f, refined: true }) });
+            map = C.timeMap(events, fl, { fitRate: false }); setup(); refined = true;
+          } else if (t > fl.start.rise + 0.6) refined = true;   // keep the pass 1 edge
+          prevT = t; prevV = v;
+        } else if (fl.end && !endRefined && t > fl.end.rise - 0.6) {
+          // The closing flash, pinned to the frame too, for the drift check only.
+          const v = tinyMean();
+          if (prevV != null && prevT >= fl.end.rise - 0.6 && prevV <= fl.mid && v > fl.mid) {
+            const f = (fl.mid - prevV) / (v - prevV);
+            fl = Object.assign({}, fl, { end: Object.assign({}, fl.end, { rise: prevT + (t - prevT) * f, refined: true }) });
+            endRefined = true;
+          } else if (t > fl.end.rise + 0.6) endRefined = true;
+          prevT = t; prevV = v;
+        }
+        if (!bg && fw && t >= (fw.a + fw.b) / 2 && t <= fw.b) { fctx.drawImage(video, 0, 0, W, H); bg = full.toDataURL('image/jpeg', 0.75); }
+        if (dw && t >= dw.a && t <= dw.b) { C.addFrame(dark0, grab()); darkN++; }
+        else if (dw && t > dw.b && !dark) {
+          dark = dark0; if (darkN) for (let i = 0; i < n; i++) dark[i] /= darkN;
+          dec = C.makeDecoder(W, H, wins, darkN ? dark : null, { minConf: opts.minConf });
+        }
+        if (dec && dec.wants(t)) dec.add(t, grab());
+        if (dec) prog('read', 1 - dec.pending / Math.max(1, wins.length), `Reading LED ${Math.min(wins.length, wins.length - dec.pending + 1)} of ${wins.length}`);
+      }, signal);
+      if (!dec) throw new Error('The video ends before the LEDs start. Record the whole run.');
+      const res = dec.finish();
+      map = C.timeMap(events, fl, { fitRate: false });
+      const dets = res.map(r => r.noFrames ? { i: r.i, ok: false, conf: 0, noFrames: true } : {
+        i: r.i, x: +r.x.toFixed(2), y: +r.y.toFixed(2), conf: +r.conf.toFixed(3), peak: +r.peak.toFixed(1), ratio: +r.ratio.toFixed(3), area: r.area, frames: r.frames
+      });
+      const warnings = [];
+      if (!fl.end || fl.count < 2) warnings.push('Only one flash found, so drift could not be checked. Record until the closing flash.');
+      if (map.drift != null && Math.abs(map.drift) > (events.find(e => e.k === 'led') ? 75 : 1e9)) warnings.push(`The closing flash landed ${Math.round(map.drift)} ms from where the log puts it. Check that this video belongs to this run.`);
+      const noFr = dets.filter(d => d.noFrames).length;
+      if (noFr) warnings.push(`${noFr} LEDs had no frames to read. The browser dropped frames: close other tabs and decode again.`);
+      return {
+        video: { name: file.name, w: vw, h: vh, duration: +dur.toFixed(3) }, work: { w: W, h: H },
+        flashes: { start: +fl.start.rise.toFixed(4), end: fl.end ? +fl.end.rise.toFixed(4) : null, refined: !!fl.start.refined },
+        rate: +map.rate.toFixed(6), drift: map.drift == null ? null : Math.round(map.drift), dets, bg, warnings
+      };
+    } finally {
+      video.pause(); video.removeAttribute('src'); video.load(); video.remove(); URL.revokeObjectURL(url);
+    }
+  }
+
+  root.LM = root.LM || {};
+  root.LM.video3d = { decodeView };
+})(window);
+</script>
+<script>
+/* EasyLEDMap: walk-around capture with a colour code. Every LED shows its own ID as a repeating
+   sequence of red, green and blue, with an all-white slot to mark the start of each cycle. A
+   handheld video is then decoded by following each LED from frame to frame and reading its
+   colours. Pure functions, no DOM. Runs in the browser and in Node. See docs/3d-capture.md.
+
+   Cycle layout:  [W] d1 d2 ... dD c
+     W     all LEDs white: marks the start of a cycle
+     d1..  base 3 digits of the LED's scrambled ID, 0 = red, 1 = green, 2 = blue
+     c     check digit: sum of the digits mod 3
+   Slot boundaries are found from the video (many LEDs change colour at once), so a digit can
+   repeat and network timing jitter does not matter. */
+(function (root) {
+  'use strict';
+
+  const R = 0, G = 1, B = 2, W = 3;
+  const RGB = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 255]];
+  const NAMES = ['R', 'G', 'B', 'W'];
+
+  function gcd(a, b) { while (b) [a, b] = [b, a % b]; return a; }
+  /**
+   * The code for `count` LEDs. IDs are scrambled (multiplied by a constant mod 3^D) so that
+   * neighbouring LEDs, which sit close in the picture, get very different codes. Then a tracker
+   * that swaps two neighbours reads a code that fails the check.
+   */
+  function makeCode(count) {
+    let D = 1; while (Math.pow(3, D) < count) D++;
+    const M = Math.pow(3, D);
+    let mult = Math.round(M * 0.3819660113) | 1;   // golden ratio spread, odd
+    while (gcd(mult, M) !== 1) mult += 2;
+    let inv = 1; while ((inv * mult) % M !== 1) inv++;
+    return { count, D, M, mult, inv, slots: D + 2 };
+  }
+  function encode(code, id) {
+    let v = (id * code.mult) % code.M; const d = [];
+    for (let k = 0; k < code.D; k++) { d.unshift(v % 3); v = Math.floor(v / 3); }
+    d.push(d.reduce((a, b) => a + b, 0) % 3);
+    return d;                                       // D digits then the check
+  }
+  /** Digits (D + check) back to an ID, or -1 if the check fails or the ID is out of range. */
+  function decode(code, digits) {
+    if (digits.length !== code.D + 1 || digits.some(x => x < 0 || x > 2)) return -1;
+    const data = digits.slice(0, code.D);
+    if (data.reduce((a, b) => a + b, 0) % 3 !== digits[code.D]) return -1;
+    let v = 0; for (const x of data) v = v * 3 + x;
+    const id = (v * code.inv) % code.M;
+    return id < code.count ? id : -1;
+  }
+  /** Colour class of every LED in slot `s` of a cycle (0 is the white slot). */
+  function slotClasses(code, s) {
+    const out = new Uint8Array(code.count);
+    for (let id = 0; id < code.count; id++) out[id] = s === 0 ? W : encode(code, id)[s - 1];
+    return out;
+  }
+
+  /* --------------------------------------------------------- blob detection */
+  /**
+   * Bright spots in an RGBA frame, found as local peaks so that two LEDs whose glows touch are
+   * still two spots. Each has a centre (weighted by brightness above half its peak, using only
+   * pixels nearer to it than to any other peak), its size, its peak, and its mean colour as
+   * chromaticity (r, g, b summing to 1) over its glow, so the coloured halo counts even when the
+   * core is clipped to white.
+   */
+  function detectBlobs(rgba, w, h, opts) {
+    const o = Object.assign({ thr: 60, r: 4, sep: 3 }, opts || {});
+    const n = w * h, V = new Float32Array(n), Bv = new Float32Array(n), tmp = new Float32Array(n);
+    for (let i = 0, j = 0; i < n; i++, j += 4) { const r = rgba[j], g = rgba[j + 1], b = rgba[j + 2]; V[i] = r > g ? (r > b ? r : b) : (g > b ? g : b); }
+    // 3 x 3 box blur breaks the flat tops of clipped cores so each has one highest point
+    for (let y = 0; y < h; y++) { const q = y * w; for (let x = 1; x < w - 1; x++) tmp[q + x] = V[q + x - 1] + V[q + x] + V[q + x + 1]; }
+    for (let y = 1; y < h - 1; y++) { const q = y * w; for (let x = 1; x < w - 1; x++) Bv[q + x] = (tmp[q + x - w] + tmp[q + x] + tmp[q + x + w]) / 9; }
+    const peaks = [];
+    for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) {
+      const i = y * w + x, v = Bv[i];
+      if (v < o.thr) continue;
+      if (v < Bv[i - 1] || v <= Bv[i + 1] || v < Bv[i - w] || v <= Bv[i + w] || v < Bv[i - w - 1] || v <= Bv[i + w + 1] || v < Bv[i - w + 1] || v <= Bv[i + w - 1]) continue;
+      peaks.push({ x, y, v });
+    }
+    peaks.sort((p, q) => q.v - p.v);
+    const keep = [], s2 = o.sep * o.sep;
+    for (const p of peaks) if (!keep.some(k => (k.x - p.x) ** 2 + (k.y - p.y) ** 2 < s2)) keep.push(p);
+    // nearest-peak lookup for the pixels round each peak
+    const R = o.r, near = (x, y, self) => { let bd = Infinity, bk = null; for (const k of keep) { if (Math.abs(k.x - x) > R * 2 || Math.abs(k.y - y) > R * 2) continue; const d = (k.x - x) ** 2 + (k.y - y) ** 2; if (d < bd) { bd = d; bk = k; } } return bk === self; };
+    const crowd = keep.map(p => keep.filter(k => k !== p && Math.abs(k.x - p.x) <= R * 2 && Math.abs(k.y - p.y) <= R * 2).length);
+    const blobs = [];
+    keep.forEach((p, pi) => {
+      const half = p.v * 0.5;
+      let sw = 0, sx = 0, sy = 0, area = 0, cr = 0, cg = 0, cb = 0;
+      for (let dy = -R - 1; dy <= R + 1; dy++) for (let dx = -R - 1; dx <= R + 1; dx++) {
+        const x = p.x + dx, y = p.y + dy; if (x < 0 || y < 0 || x >= w || y >= h) continue;
+        const d2 = dx * dx + dy * dy; if (d2 > (R + 1) * (R + 1)) continue;
+        if (crowd[pi] && !near(x, y, p)) continue;
+        const i = y * w + x, j = i * 4;
+        if (V[i] >= o.thr * 0.5) { cr += rgba[j]; cg += rgba[j + 1]; cb += rgba[j + 2]; }
+        if (d2 <= R * R && Bv[i] > half) { const wt = Bv[i] - half; sw += wt; sx += wt * x; sy += wt * y; area++; }
+      }
+      if (!sw) return;
+      const t = cr + cg + cb || 1;
+      blobs.push({ x: sx / sw, y: sy / sw, area, peak: p.v, c: [cr / t, cg / t, cb / t], crowd: crowd[pi] });
+    });
+    return blobs;
+  }
+
+  /* ------------------------------------------------------- colour classes */
+  // Starting centres, as a phone tends to see LEDs: red as orange, green as mint, blue as cyan.
+  const SEED = [[0.62, 0.28, 0.10], [0.20, 0.52, 0.28], [0.12, 0.33, 0.55], [0.37, 0.34, 0.29]];
+  /** Fit four colour centres (R, G, B, W) to the observed blob colours with a few rounds of k-means. */
+  function fitColors(samples, rounds) {
+    const C = SEED.map(c => c.slice());
+    for (let it = 0; it < (rounds || 8); it++) {
+      const acc = C.map(() => [0, 0, 0, 0]);
+      for (const s of samples) { const k = nearest(C, s); acc[k][0] += s[0]; acc[k][1] += s[1]; acc[k][2] += s[2]; acc[k][3]++; }
+      for (let k = 0; k < 4; k++) if (acc[k][3] > 3) C[k] = [acc[k][0] / acc[k][3], acc[k][1] / acc[k][3], acc[k][2] / acc[k][3]];
+    }
+    // Name the centres: the greyest is white; the other three go to R, G, B in the order that
+    // gives each the most of its own channel.
+    const grey = C.map(c => Math.hypot(c[0] - 1 / 3, c[1] - 1 / 3, c[2] - 1 / 3));
+    const wk = grey.indexOf(Math.min(...grey)), rest = [0, 1, 2, 3].filter(k => k !== wk);
+    const perms = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+    let best = null, bs = -Infinity;
+    for (const p of perms) { const sc = C[rest[p[0]]][0] + C[rest[p[1]]][1] + C[rest[p[2]]][2]; if (sc > bs) { bs = sc; best = p; } }
+    return [C[rest[best[0]]], C[rest[best[1]]], C[rest[best[2]]], C[wk]];
+  }
+  function nearest(C, s) { let bk = 0, bd = Infinity; for (let k = 0; k < C.length; k++) { const d = (C[k][0] - s[0]) ** 2 + (C[k][1] - s[1]) ** 2 + (C[k][2] - s[2]) ** 2; if (d < bd) { bd = d; bk = k; } } return bk; }
+
+  /* ---------------------------------------------------------------- tracking */
+  /**
+   * Follow blobs from frame to frame. A global shift (the camera moving) is estimated first from
+   * mutual nearest neighbours, then every track is matched greedily to the nearest blob within
+   * `gate` px of where it should be. Tracks survive `maxGap` frames without a match.
+   */
+  function makeTracker(opts) {
+    const o = Object.assign({ gate: 8, maxGap: 3 }, opts || {});
+    const live = [], all = [];
+    let nextId = 0;
+    function step(f, blobs) {
+      // global shift from mutual nearest neighbours
+      const cand = live.filter(t => f - t.lastF <= o.maxGap);
+      const dx = [], dy = [];
+      for (const t of cand) {
+        let bi = -1, bd = Infinity;
+        for (let j = 0; j < blobs.length; j++) { const d = (blobs[j].x - t.x - t.vx) ** 2 + (blobs[j].y - t.y - t.vy) ** 2; if (d < bd) { bd = d; bi = j; } }
+        if (bi >= 0 && bd < (o.gate * 3) ** 2) { dx.push(blobs[bi].x - t.x); dy.push(blobs[bi].y - t.y); }
+      }
+      const med = a => { if (!a.length) return 0; const s = a.slice().sort((p, q) => p - q); return s[s.length >> 1]; };
+      const gx = med(dx), gy = med(dy);
+      const pairs = [];
+      for (let ti = 0; ti < cand.length; ti++) {
+        const t = cand[ti], px = t.x + gx, py = t.y + gy, g = o.gate * (1 + 0.5 * (f - t.lastF - 1));
+        for (let j = 0; j < blobs.length; j++) { const d = Math.hypot(blobs[j].x - px, blobs[j].y - py); if (d < g) pairs.push([d, ti, j]); }
+      }
+      pairs.sort((p, q) => p[0] - q[0]);
+      const usedT = new Set(), usedB = new Set();
+      for (const [, ti, j] of pairs) {
+        if (usedT.has(ti) || usedB.has(j)) continue;
+        usedT.add(ti); usedB.add(j);
+        const t = cand[ti], b = blobs[j];
+        t.vx = b.x - t.x; t.vy = b.y - t.y; t.x = b.x; t.y = b.y; t.lastF = f;
+        t.obs.push({ f, x: b.x, y: b.y, c: b.c, area: b.area });
+      }
+      for (let j = 0; j < blobs.length; j++) {
+        if (usedB.has(j)) continue;
+        const b = blobs[j], t = { tid: nextId++, x: b.x, y: b.y, vx: gx, vy: gy, lastF: f, obs: [{ f, x: b.x, y: b.y, c: b.c, area: b.area }] };
+        live.push(t); all.push(t);
+      }
+      for (let k = live.length - 1; k >= 0; k--) if (f - live[k].lastF > o.maxGap) live.splice(k, 1);
+      return { gx, gy };
+    }
+    return { step, tracks: all };
+  }
+
+  /* ---------------------------------------------------------------- decoding */
+  /**
+   * Turn tracks into identified LED observations.
+   *  1. Fit the colour centres and classify every observation.
+   *  2. Slot boundaries: frames where many tracked LEDs change class at once.
+   *  3. White slots (most LEDs white) give every slot its phase in the cycle.
+   *  4. Any run of D + 2 consecutive slots on one track holds its whole code once, rotated. Each
+   *     such window that reads a valid code is a vote. A track needs only to last that long, from
+   *     any starting point.
+   *  5. Runs of windows with the same ID become segments; where a track's ID changes (two LEDs
+   *     swapped as they crossed in the picture) the overlap is dropped.
+   * Returns { obs: [{f, id, x, y}], colors, bounds, slots, cycles, stats }.
+   */
+  function decodeTracks(code, tracks, nFrames, opts) {
+    const o = Object.assign({ minVotes: 2, changeThr: 0.25 }, opts || {});
+    const samples = [];
+    for (const t of tracks) for (const ob of t.obs) if (samples.length < 60000 || Math.random() < 0.1) samples.push(ob.c);
+    const C = fitColors(samples);
+    for (const t of tracks) for (const ob of t.obs) ob.k = nearest(C, ob.c);
+    // 2. change score per frame
+    const seen = new Float32Array(nFrames), changed = new Float32Array(nFrames), white = new Float32Array(nFrames), present = new Float32Array(nFrames);
+    for (const t of tracks) {
+      for (let i = 0; i < t.obs.length; i++) {
+        const ob = t.obs[i]; present[ob.f]++; if (ob.k === W) white[ob.f]++;
+        if (i && t.obs[i - 1].f === ob.f - 1) { seen[ob.f]++; if (t.obs[i - 1].k !== ob.k) changed[ob.f]++; }
+      }
+    }
+    const score = new Float32Array(nFrames);
+    for (let f = 0; f < nFrames; f++) score[f] = seen[f] >= 4 ? changed[f] / seen[f] : 0;
+    // A boundary falls at a local peak of the change score. Rolling shutter can split one change
+    // over two frames, so peaks closer than 2 frames merge.
+    const bounds = [];
+    for (let f = 1; f < nFrames; f++) {
+      if (score[f] < o.changeThr) continue;
+      if (score[f] < score[f - 1] || (f + 1 < nFrames && score[f] < score[f + 1])) continue;
+      if (bounds.length && f - bounds[bounds.length - 1] < 2) { if (score[f] > score[bounds[bounds.length - 1]]) bounds[bounds.length - 1] = f; continue; }
+      bounds.push(f);
+    }
+    // slots between boundaries
+    const slots = [];
+    for (let k = 0; k + 1 < bounds.length; k++) {
+      const a = bounds[k], b = bounds[k + 1];
+      let wf = 0, pf = 0; for (let f = a; f < b; f++) { wf += white[f]; pf += present[f]; }
+      slots.push({ a, b, white: pf ? wf / pf > 0.6 : false });
+    }
+    // 3. phase of every slot: 0 for a white slot, then 1..D+1. A stretch between two white slots
+    //    with the wrong number of slots (a missed or extra boundary) gets no phase.
+    const L = code.D + 2;
+    for (const sl of slots) sl.phase = -1;
+    const whites = []; slots.forEach((sl, k) => { if (sl.white) whites.push(k); });
+    for (let wi = 0; wi < whites.length; wi++) {
+      const k = whites[wi], nextW = wi + 1 < whites.length ? whites[wi + 1] : null;
+      if (nextW != null && nextW - k !== L) { slots[k].phase = 0; continue; }
+      for (let j = 0; j < L && k + j < slots.length; j++) slots[k + j].phase = j;
+    }
+    // before the first white slot, count back from it
+    if (whites.length) for (let j = 1; j <= L && whites[0] - j >= 0; j++) slots[whites[0] - j].phase = L - j;
+    const cycles = whites.length;
+    // 4. windows: any L consecutive slots a track covers hold its whole code once, in some
+    //    rotation, plus a white slot that must read white. Each one is a vote.
+    const slotClass = (byF, s) => {
+      const n = [0, 0, 0, 0]; let tot = 0;
+      const a = s.b - s.a > 2 ? s.a + 1 : s.a, b = s.b - s.a > 2 ? s.b - 1 : s.b;
+      for (let f = a; f < b; f++) { const ob = byF.get(f); if (ob) { n[ob.k]++; tot++; } }
+      if (tot < Math.min(2, b - a)) return -1;
+      const best = n.indexOf(Math.max(...n));
+      return n[best] / tot >= 0.6 ? best : -1;
+    };
+    let good = 0, bad = 0;
+    const segs = [];
+    for (const t of tracks) {
+      const f0 = t.obs[0].f, f1 = t.obs[t.obs.length - 1].f;
+      if (f1 - f0 < L * 2) continue;
+      const byF = new Map(t.obs.map(ob => [ob.f, ob]));
+      const ks = []; for (let k = 0; k < slots.length; k++) if (slots[k].a >= f0 && slots[k].b <= f1 + 1) ks.push(k);
+      const cl = ks.map(k => slots[k].phase < 0 ? -1 : slotClass(byF, slots[k]));
+      const wins = [];
+      for (let j = 0; j + L <= ks.length; j++) {
+        if (ks[j + L - 1] - ks[j] !== L - 1) continue;
+        const dig = new Array(L - 1).fill(-1); let okW = true, okAll = true;
+        for (let q = 0; q < L; q++) {
+          const sl = slots[ks[j + q]], c = cl[j + q];
+          if (sl.phase < 0 || c < 0) { okAll = false; break; }
+          if (sl.phase === 0) { if (c !== W) okW = false; } else { if (c === W) okAll = false; dig[sl.phase - 1] = c; }
+        }
+        if (!okAll) continue;
+        const id = okW ? decode(code, dig) : -1;
+        if (id < 0) { bad++; continue; }
+        good++; wins.push({ id, a: slots[ks[j]].a, b: slots[ks[j + L - 1]].b - 1 });
+      }
+      // runs of windows with the same ID become segments
+      for (let i = 0; i < wins.length;) {
+        let j = i; while (j + 1 < wins.length && wins[j + 1].id === wins[i].id) j++;
+        segs.push({ t, id: wins[i].id, n: j - i + 1, a: wins[i].a, b: wins[j].b });
+        i = j + 1;
+      }
+    }
+    // A frame claimed by two segments of one track with different IDs is dropped (a swap
+    // happened there). Then keep segments with enough windows, and if one LED is claimed by two
+    // tracks in the same frame (a reflection decodes too), keep the stronger.
+    const obs = [], owner = new Map();
+    for (const s of segs) {
+      if (s.n < o.minVotes) continue;
+      const rival = segs.filter(r => r.t === s.t && r !== s && r.id !== s.id && r.n >= o.minVotes);
+      const medA = s.t.medA || (s.t.medA = (() => { const a = s.t.obs.map(ob => ob.area).sort((p, q) => p - q); return a[a.length >> 1]; })());
+      for (const ob of s.t.obs) {
+        if (ob.f < s.a || ob.f > s.b) continue;
+        if (rival.some(r => ob.f >= r.a && ob.f <= r.b)) continue;
+        if (ob.area > medA * 1.8) continue;          // merged with a neighbour this frame
+        const key = ob.f * 65536 + s.id, cur = owner.get(key);
+        if (cur && cur.s.n >= s.n) continue;
+        owner.set(key, { s, ob });
+      }
+    }
+    for (const { s, ob } of owner.values()) obs.push({ f: ob.f, id: s.id, x: ob.x, y: ob.y });
+    obs.sort((p, q) => p.f - q.f || p.id - q.id);
+    const ids = new Set(obs.map(ob => ob.id));
+    return {
+      obs, colors: C, bounds, slots, cycles,
+      stats: { tracks: tracks.length, cycles, codesRead: good, codesFailed: bad, ids: ids.size, count: code.count,
+        slotFrames: slots.length ? +(slots.reduce((a, s) => a + s.b - s.a, 0) / slots.length).toFixed(2) : 0 }
+    };
+  }
+
+  const api = { R, G, B, W, RGB, NAMES, makeCode, encode, decode, slotClasses, detectBlobs, fitColors, nearest, makeTracker, decodeTracks };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else { root.LM = root.LM || {}; root.LM.coded = api; }
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* EasyLEDMap: decoding a walk-around video in the browser. See docs/3d-capture.md. */
+(function (root) {
+  'use strict';
+  const K = root.LM.coded;
+
+  const once = (el, ev) => new Promise((res, rej) => {
+    const ok = () => { el.removeEventListener('error', bad); res(); };
+    const bad = () => { el.removeEventListener(ev, ok); rej(new Error('This video cannot be played in this browser. On iPhone, record with Settings > Camera > Formats > Most Compatible.')); };
+    el.addEventListener(ev, ok, { once: true }); el.addEventListener('error', bad, { once: true });
+  });
+
+  /**
+   * Read a walk-around video: find the LEDs in every frame, follow them, and decode their IDs.
+   *   count: LEDs in the pattern (as played)
+   *   opts.workLong: long side of the working frame (px), opts.rate: playback rate
+   *   opts.keyframes: how many still pictures to keep for checking
+   * Every frame must be seen, so it plays at half speed by default and reports frames the
+   * browser skipped.
+   */
+  async function decodeWalk(file, count, opts) {
+    opts = Object.assign({ workLong: 1280, rate: 0.5, keyframes: 8, thr: 60 }, opts || {});
+    const prog = opts.onProgress || (() => {}), signal = opts.signal;
+    if (!('requestVideoFrameCallback' in HTMLVideoElement.prototype)) throw new Error('This browser cannot read video frame by frame. Use a current Chrome, Edge, Safari or Firefox.');
+    const url = URL.createObjectURL(file), video = document.createElement('video');
+    video.muted = true; video.playsInline = true; video.preload = 'auto'; video.src = url;
+    video.style.cssText = 'position:fixed;left:-10000px;top:0;width:320px;height:180px;opacity:0;pointer-events:none';
+    document.body.append(video);
+    try {
+      await once(video, 'loadedmetadata');
+      const vw = video.videoWidth, vh = video.videoHeight, dur = video.duration;
+      if (!vw || !vh) throw new Error('This video has no picture this browser can read.');
+      const sc = Math.min(1, opts.workLong / Math.max(vw, vh)), W = Math.round(vw * sc), H = Math.round(vh * sc);
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      const ctx = cv.getContext('2d', { willReadFrequently: true });
+      const code = K.makeCode(count), tracker = K.makeTracker({ gate: Math.max(6, 8 * W / 960) });
+      const times = [], keyAt = [], keys = [];
+      for (let k = 0; k < opts.keyframes; k++) keyAt.push(dur * (k + 0.5) / opts.keyframes);
+      let fps = 0, lastT = -1, blobsN = 0;
+      await new Promise((res, rej) => {
+        let stopped = false, quiet = 0, seen = -1;
+        const stop = err => { if (stopped) return; stopped = true; clearInterval(dog); video.pause(); err ? rej(err) : res(); };
+        const cb = (now, meta) => {
+          if (stopped) return;
+          const t = meta.mediaTime;
+          try {
+            if (t > lastT) {
+              // Frame number from the time, so a skipped frame leaves a gap instead of shifting everything.
+              if (!fps && times.length >= 8) { const d = []; for (let i = 1; i < times.length; i++) d.push(times[i] - times[i - 1]); d.sort((a, b) => a - b); fps = 1 / d[d.length >> 1]; }
+              times.push(t); lastT = t;
+              ctx.drawImage(video, 0, 0, W, H);
+              const img = ctx.getImageData(0, 0, W, H).data, blobs = K.detectBlobs(img, W, H, { thr: opts.thr });
+              blobsN += blobs.length;
+              const f = fps ? Math.round(t * fps) : times.length - 1;
+              tracker.step(f, blobs);
+              if (keys.length < keyAt.length && t >= keyAt[keys.length]) keys.push({ f, t: +t.toFixed(3), src: cv.toDataURL('image/jpeg', 0.7) });
+              prog('read', t / dur, `Reading frame ${times.length}`);
+            }
+          } catch (e) { return stop(e); }
+          if (video.ended || t >= dur - 1e-3) return stop();
+          video.requestVideoFrameCallback(cb);
+        };
+        const dog = setInterval(() => { if (lastT === seen) { if (++quiet > 20 && !document.hidden) stop(new Error('The video stopped playing.')); } else { quiet = 0; seen = lastT; } }, 500);
+        video.addEventListener('ended', () => setTimeout(() => stop(), 80), { once: true });
+        if (signal) signal.addEventListener('abort', () => stop(new DOMException('Stopped', 'AbortError')), { once: true });
+        video.playbackRate = opts.rate;
+        video.requestVideoFrameCallback(cb);
+        video.play().catch(stop);
+      });
+      prog('decode', 1, 'Decoding the colour code');
+      const nF = fps ? Math.round(lastT * fps) + 1 : times.length;
+      const res = K.decodeTracks(code, tracker.tracks, nF);
+      const expected = fps ? Math.round((times[times.length - 1] - times[0]) * fps) + 1 : times.length;
+      const skipped = Math.max(0, expected - times.length);
+      const warnings = [];
+      if (skipped > expected * 0.02) warnings.push(`The browser skipped ${skipped} of ${expected} frames. Close other tabs and read again, or lower the speed.`);
+      if (res.stats.cycles < 3) warnings.push('The colour code was hardly found. Was the pattern playing, with the LEDs in frame and the exposure low?');
+      const perId = new Map(); for (const o of res.obs) perId.set(o.id, (perId.get(o.id) || 0) + 1);
+      return {
+        video: { name: file.name, w: vw, h: vh, duration: +dur.toFixed(3), fps: +fps.toFixed(3), frames: nF, skipped },
+        work: { w: W, h: H }, keys, warnings, stats: Object.assign(res.stats, { blobsPerFrame: +(blobsN / Math.max(1, times.length)).toFixed(1) }),
+        colors: res.colors.map(c => c.map(v => +v.toFixed(3))),
+        // compact: [frame, id, x, y] with positions to 0.01 px
+        obs: res.obs.map(o => [o.f, o.id, Math.round(o.x * 100) / 100, Math.round(o.y * 100) / 100]),
+        perId: [...perId].sort((a, b) => a[0] - b[0])
+      };
+    } finally {
+      video.pause(); video.removeAttribute('src'); video.load(); video.remove(); URL.revokeObjectURL(url);
+    }
+  }
+
+  root.LM = root.LM || {};
+  root.LM.walk3d = { decodeWalk };
+})(window);
+</script>
+<script>
+/* EasyLEDMap 3D capture: application. */
+(function () {
+  'use strict';
+  const { capture: C, wled: WL, video3d: V, walk3d: WK } = window.LM;
+  const $ = id => document.getElementById(id);
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    for (const k in (attrs || {})) {
+      const v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v; else if (k === 'text') el.textContent = v;
+      else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else if (k === 'value') el.value = v; else if (k === 'checked') el.checked = !!v;
+      else if (k === 'style') el.style.cssText = v; else el.setAttribute(k, v === true ? '' : v);
+    }
+    for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(c));
+    return el;
+  }
+  const KEY = 'easyledmap3d.project';
+  let _id = 0; const uid = p => p + Date.now().toString(36).slice(-5) + (++_id).toString(36);
+
+  /* ------------------------------------------------------------------ model */
+  function newWalk(n) { return { id: uid('v'), kind: 'walk', name: 'Walk-around ' + n, pattern: null, video: null, work: null, walk: null, keys: [], warnings: [] }; }
+  function newView(n) { return { id: uid('v'), kind: 'tripod', name: 'View ' + n, log: null, video: null, work: null, flashes: null, rate: 1, drift: null, dets: null, over: {}, bg: null, warnings: [] }; }
+  function newSession(n) { return { id: uid('s'), name: 'Session ' + n, views: [newView(1)] }; }
+  function newProject() {
+    return { format: 'easyledmap-3d', version: 1, name: 'Untitled capture', wled: { host: '' }, seq: { count: 200, period: 300, bri: 64, color: '#ffffff' }, walk: { period: 200 }, minConf: 0.3, sessions: [newSession(1)] };
+  }
+  const S = { keyIdx: 0, project: newProject(), view: null, images: new Map(), files: new Map(), cam: { x: 0, y: 0, z: 1 }, hover: null, busy: null, abort: null, conn: null, info: null, connWarn: [] };
+  window.LM.captureApp = { S };
+
+  const allViews = () => S.project.sessions.flatMap(s => s.views.map(v => ({ s, v })));
+  const curView = () => { const f = allViews().find(e => e.v.id === S.view); return f ? f.v : null; };
+  const sessionOf = v => S.project.sessions.find(s => s.views.includes(v));
+  const hexToRgb = x => { const m = /^#?([0-9a-f]{6})$/i.exec(x || ''); const n = m ? parseInt(m[1], 16) : 0xffffff; return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+  const seqOpts = () => { const q = S.project.seq; return { count: Math.max(1, q.count | 0), period: Math.max(100, +q.period || 300), bri: Math.max(1, Math.min(255, q.bri | 0)), color: hexToRgb(q.color) }; };
+  const isOk = (v, d) => { if (!d) return false; if (d.walk) return true; const o = v.over && v.over[d.i]; if (o != null) return o; return !d.noFrames && d.conf >= S.project.minConf; };
+  function ranges(list) {
+    const out = []; let a = null, b = null;
+    for (const i of list) { if (a == null) { a = b = i; continue; } if (i === b + 1) { b = i; continue; } out.push(a === b ? '' + a : a + '-' + b); a = b = i; }
+    if (a != null) out.push(a === b ? '' + a : a + '-' + b);
+    return out.join(', ');
+  }
+  function viewStats(v) {
+    if (v.kind === 'walk') {
+      if (!v.walk) return null;
+      const got = new Set(v.walk.perId.map(p => p[0])), total = v.walk.count, missing = [];
+      for (let i = 0; i < total; i++) if (!got.has(i)) missing.push(i);
+      return { found: got.size, total, missing };
+    }
+    if (!v.dets) return null;
+    const found = v.dets.filter(d => isOk(v, d)), missing = v.dets.filter(d => !isOk(v, d)).map(d => d.i);
+    return { found: found.length, total: v.dets.length, missing };
+  }
+
+  /* ------------------------------------------------------------- saving */
+  let saveT = 0;
+  function save() {
+    clearTimeout(saveT);
+    saveT = setTimeout(() => {
+      try { localStorage.setItem(KEY, JSON.stringify(S.project)); $('saveState').textContent = 'Saved in this browser'; }
+      catch (e) { $('saveState').textContent = 'Not saved in this browser (too large). Use Save project.'; }
+    }, 300);
+  }
+  function load(p) {
+    if (!p || p.format !== 'easyledmap-3d') throw new Error('Not an EasyLEDMap 3D capture project.');
+    const base = newProject();
+    S.project = Object.assign(base, p, { wled: Object.assign(base.wled, p.wled), seq: Object.assign(base.seq, p.seq), walk: Object.assign(base.walk, p.walk) });
+    if (!S.project.sessions.length) S.project.sessions.push(newSession(1));
+    S.images.clear(); S.files.clear();
+    S.view = allViews()[0].v.id;
+    renderAll(); fit();
+  }
+  function download(name, text, type) {
+    const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: type || 'application/json' })), download: name });
+    document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  const fileSafe = s => (s || 'capture').replace(/[^\p{L}\p{N} ._-]+/gu, '').trim() || 'capture';
+
+  let toastT = 0;
+  function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms || 4000); }
+
+  /* ------------------------------------------------------------- setup */
+  function bindSetup() {
+    const q = S.project.seq;
+    $('fHost').value = S.project.wled.host || '';
+    $('fCount').value = q.count; $('fPeriod').value = q.period; $('fBri').value = q.bri; $('fColor').value = q.color;
+    $('projectName').value = S.project.name;
+    $('minConf').value = Math.round(S.project.minConf * 100); $('minConfOut').textContent = S.project.minConf.toFixed(2);
+    renderRunLength(); renderConn();
+  }
+  function renderRunLength() {
+    const sch = C.schedule(seqOpts());
+    $('runLength').textContent = `${sch.opts.count} LEDs at ${sch.opts.period} ms: about ${Math.round(sch.total / 1000)} s per view.`;
+  }
+  function renderConn() {
+    const box = $('connWarn'); box.replaceChildren();
+    for (const w of S.connWarn) box.append(h('div', { class: 'note warn', text: w }));
+    if (location.protocol === 'https:') box.append(h('div', { class: 'note warn', text: 'This copy is on an https page, so the browser will not let it talk to WLED. Video import works here. To run a capture, open dist/easyledmap-3d.html from your computer, or run the tool from a local server.' }));
+  }
+  ['fCount', 'fPeriod', 'fBri'].forEach(id => $(id).addEventListener('change', () => {
+    const q = S.project.seq; q.count = Math.max(1, +$('fCount').value | 0); q.period = Math.max(150, +$('fPeriod').value | 0); q.bri = Math.max(1, Math.min(255, +$('fBri').value | 0));
+    bindSetup(); save();
+  }));
+  $('fColor').addEventListener('input', () => { S.project.seq.color = $('fColor').value; save(); });
+  $('fHost').addEventListener('change', () => { S.project.wled.host = WL.cleanHost($('fHost').value); $('fHost').value = S.project.wled.host; S.conn = null; save(); });
+  $('projectName').addEventListener('change', () => { S.project.name = $('projectName').value.trim() || 'Untitled capture'; save(); });
+
+  function conn() {
+    const host = WL.cleanHost($('fHost').value);
+    if (!host) throw new Error('Enter the WLED address first.');
+    if (!S.conn || S.conn.host !== host) S.conn = WL.connect(host);
+    return S.conn;
+  }
+  function explain(e) {
+    if (e && e.name === 'AbortError') return 'Stopped.';
+    if (e instanceof TypeError) return 'Could not reach WLED. Check the address and that this computer is on the same network. If Chrome asked about devices on your local network, allow it.';
+    return (e && e.message) || String(e);
+  }
+  $('btnConnect').addEventListener('click', async () => {
+    $('connState').textContent = 'Checking...';
+    try {
+      const c = conn(), info = await c.info(), state = await c.state();
+      const { warnings } = C.readSegments(state, seqOpts().count);
+      S.info = info; S.connWarn = warnings.slice();
+      const n = info.leds && info.leds.count;
+      if (n && n !== seqOpts().count) S.connWarn.push(`WLED drives ${n} LEDs and the count here is ${seqOpts().count}.`);
+      $('connState').textContent = `Connected: ${info.name || 'WLED'}${info.ver ? ' ' + info.ver : ''}, ${n || '?'} LEDs${c.mode === 'ws' ? ' (WebSocket)' : ''}`;
+    } catch (e) { $('connState').textContent = ''; S.connWarn = [explain(e)]; }
+    renderConn();
+  });
+  $('btnTest').addEventListener('click', async () => {
+    const i = Math.max(0, +$('fTest').value | 0), b = $('btnTest');
+    b.disabled = true;
+    try { await WL.testLed(conn(), i, seqOpts(), 2000); } catch (e) { toast(explain(e), 6000); }
+    b.disabled = false;
+  });
+
+  /* ------------------------------------------------------------ sessions */
+  function renderSessions() {
+    const box = $('sessionList'); box.replaceChildren();
+    S.project.sessions.forEach((s, si) => {
+      const views = h('div', { class: 'views' });
+      for (const v of s.views) {
+        const st = viewStats(v), chips = h('div', { class: 'chips' });
+        if (v.kind === 'walk') chips.append(h('span', { class: 'chip', title: 'Handheld walk-around with the colour code', text: 'walk' }));
+        if (v.log) chips.append(h('span', { class: 'chip ok', title: 'Capture run logged', text: 'run' }));
+        if (v.video) chips.append(h('span', { class: 'chip ok', title: v.video.name, text: 'video' }));
+        if (st) chips.append(h('span', { class: 'chip ' + (st.found / st.total > 0.6 ? 'ok' : 'warn'), title: `${st.found} of ${st.total} LEDs found`, text: `${st.found}/${st.total}` }));
+        views.append(h('div', { class: 'vrow' + (v.id === S.view ? ' on' : ''), onclick: () => selectView(v.id) },
+          h('span', { class: 'vname', text: v.name }), chips,
+          h('button', { class: 'icon', title: 'Remove this view', 'aria-label': 'Remove ' + v.name, onclick: e => { e.stopPropagation(); removeView(s, v); } }, '×')));
+      }
+      box.append(h('div', { class: 'session' },
+        h('div', { class: 'session-head' },
+          h('input', { class: 'name', value: s.name, 'aria-label': 'Session name', onchange: e => { s.name = e.target.value.trim() || 'Session ' + (si + 1); save(); renderViewBar(); } }),
+          S.project.sessions.length > 1 ? h('button', { class: 'icon', title: 'Remove this session', onclick: () => removeSession(s) }, '×') : null),
+        views,
+        h('div', { class: 'btnrow add-view' },
+          h('button', { class: 'btn tiny', title: 'One LED at a time, camera on a tripod', onclick: () => { const v = newView(s.views.filter(x => x.kind !== 'walk').length + 1); s.views.push(v); selectView(v.id); save(); } }, 'Add tripod view'),
+          h('button', { class: 'btn tiny', title: 'All LEDs play a colour code while you walk round with the camera', onclick: () => { const v = newWalk(s.views.filter(x => x.kind === 'walk').length + 1); s.views.push(v); selectView(v.id); save(); } }, 'Add walk-around'))));
+    });
+  }
+  function removeView(s, v) {
+    if ((v.log || v.dets) && !confirm(`Remove ${v.name} and its capture?`)) return;
+    s.views.splice(s.views.indexOf(v), 1);
+    if (!s.views.length) s.views.push(newView(1));
+    if (S.view === v.id) S.view = s.views[0].id;
+    renderAll(); fit(); save();
+  }
+  function removeSession(s) {
+    if (s.views.some(v => v.log || v.dets) && !confirm(`Remove ${s.name} and all its views?`)) return;
+    S.project.sessions.splice(S.project.sessions.indexOf(s), 1);
+    S.view = allViews()[0].v.id; renderAll(); fit(); save();
+  }
+  $('btnAddSession').addEventListener('click', () => { const s = newSession(S.project.sessions.length + 1); S.project.sessions.push(s); S.view = s.views[0].id; renderAll(); fit(); save(); });
+  function selectView(id) { S.view = id; S.hover = null; renderAll(); fit(); }
+
+  /* ----------------------------------------------------------- this view */
+  function renderViewBar() {
+    const v = curView(), s = v && sessionOf(v), bar = $('viewBar'); bar.replaceChildren();
+    if (!v) return;
+    $('minConf').parentElement.hidden = v.kind === 'walk';
+    const st = viewStats(v);
+    bar.append(h('b', { text: `${s.name} / ${v.name}` }));
+    if (v.kind === 'walk' && st) {
+      const n = v.keys.length, k = v.keys[S.keyIdx];
+      const go = d => { S.keyIdx = Math.max(0, Math.min(n - 1, S.keyIdx + d)); renderViewBar(); draw(); };
+      bar.append(h('span', { class: 'fine', text: `${st.found} of ${st.total} LEDs identified.` }),
+        h('span', { class: 'keynav' }, h('button', { class: 'btn tiny', disabled: S.keyIdx <= 0, onclick: () => go(-1), 'aria-label': 'Previous still' }, '\u2039'),
+          h('span', { text: `Still ${S.keyIdx + 1} of ${n}${k ? `, ${k.t.toFixed(1)} s` : ''}` }),
+          h('button', { class: 'btn tiny', disabled: S.keyIdx >= n - 1, onclick: () => go(1), 'aria-label': 'Next still' }, '\u203a')));
+    } else if (st) bar.append(h('span', { class: 'fine', text: `${st.found} of ${st.total} LEDs found. Click a mark to drop or keep it.` }));
+    else if (v.log) bar.append(h('span', { class: 'fine', text: 'Captured. Attach the video next.' }));
+  }
+  function renderView() {
+    const v = curView(), f = $('viewForm'); f.replaceChildren();
+    if (!v) return;
+    if (v.kind === 'walk') return renderWalk(v, f);
+    f.append(h('label', {}, 'Name', h('input', { value: v.name, onchange: e => { v.name = e.target.value.trim() || v.name; renderSessions(); renderViewBar(); save(); } })));
+
+    // 1. Capture
+    f.append(h('div', { class: 'step-title', text: '1. Capture' }));
+    if (v.log) {
+      const d = new Date(v.log.at);
+      f.append(h('p', { class: 'note', text: `Run at ${d.toLocaleString()}: ${v.log.opts.count} LEDs, ${v.log.opts.period} ms each${v.log.transport === 'ws' ? ', over WebSocket' : ''}.` }));
+      if (v.log.late) f.append(h('p', { class: 'note warn', text: `${v.log.late} steps were late because WLED was slow to answer. The log has the real times, so decoding allows for it.` }));
+      for (const w of v.log.warnings || []) f.append(h('p', { class: 'note warn', text: w }));
+    } else f.append(h('p', { class: 'note', text: 'Start recording on the phone, then press Run. You get 5 seconds before the first flash.' }));
+    f.append(h('div', { class: 'btnrow' }, h('button', { class: 'btn ' + (v.log ? '' : 'primary'), disabled: !!S.busy, onclick: () => runCapture(v) }, v.log ? 'Run again' : 'Run capture')));
+
+    // 2. Video
+    f.append(h('div', { class: 'step-title', text: '2. Video' }));
+    if (v.video) f.append(h('p', { class: 'note', text: `${v.video.name}, ${v.video.w} x ${v.video.h}, ${v.video.duration.toFixed(1)} s` }));
+    if (!v.log) f.append(h('p', { class: 'note', text: 'No run logged for this view. A video is read on the plain schedule from the settings on the left, so they must match the run.' }));
+    const row = h('div', { class: 'btnrow' },
+      h('button', { class: 'btn ' + (v.log && !v.video ? 'primary' : ''), disabled: !!S.busy, onclick: () => { S.pickFor = v.id; $('fileVideo').value = ''; $('fileVideo').click(); } }, v.video ? 'Replace video' : 'Attach video'));
+    if (S.files.has(v.id) && !S.busy) row.append(h('button', { class: 'btn', onclick: () => decode(v, S.files.get(v.id)) }, 'Read again'));
+    f.append(row);
+    if (S.busy && S.busy.view === v.id && S.busy.kind === 'decode') {
+      f.append(h('div', { class: 'meter' }, h('i', { id: 'decMeter', style: `width:${Math.round(S.busy.frac * 100)}%` })));
+      f.append(h('p', { class: 'fine', id: 'decText', text: S.busy.text || '' }));
+      f.append(h('button', { class: 'btn tiny', onclick: () => S.abort && S.abort.abort() }, 'Stop'));
+    }
+
+    // 3. Result
+    const st = viewStats(v);
+    if (st) {
+      f.append(h('div', { class: 'step-title', text: '3. LEDs found' }));
+      const dl = h('dl', { class: 'stat' });
+      const add = (k, val) => dl.append(h('dt', { text: k }), h('dd', { text: val }));
+      add('Found', `${st.found} of ${st.total}`);
+      add('Picture', `${v.work.w} x ${v.work.h}`);
+      if (v.drift != null) add('Timing', `${v.drift >= 0 ? '+' : ''}${v.drift} ms at the closing flash`);
+      const ov = Object.keys(v.over || {}).length; if (ov) add('Changed by hand', String(ov));
+      f.append(dl);
+      for (const w of v.warnings || []) f.append(h('p', { class: 'note warn', text: w }));
+      if (st.missing.length) f.append(h('div', { class: 'fine', text: 'Missing in this view:' }), h('div', { class: 'missing', text: ranges(st.missing) }));
+      if (ov) f.append(h('button', { class: 'btn tiny', onclick: () => { v.over = {}; changed(); } }, 'Undo hand changes'));
+    }
+  }
+
+  /* ------------------------------------------------------------- capture */
+  function renderWalk(v, f) {
+    f.append(h('label', {}, 'Name', h('input', { value: v.name, onchange: e => { v.name = e.target.value.trim() || v.name; renderSessions(); renderViewBar(); save(); } })));
+    f.append(h('div', { class: 'step-title', text: '1. Play the colour code' }));
+    f.append(h('p', { class: 'note', text: 'Every LED repeats its own number in red, green and blue, with a white flash at the start of each round. It plays until you stop it. Lock exposure low enough that each LED is a small coloured dot.' }));
+    f.append(h('label', {}, 'Time per colour', h('span', { class: 'unit', 'data-u': 'ms' }, h('input', { type: 'number', min: 100, max: 1000, step: 10, value: S.project.walk.period, onchange: e => { S.project.walk.period = Math.max(100, +e.target.value | 0); renderView(); save(); } }))));
+    const code = window.LM.coded.makeCode(seqOpts().count);
+    f.append(h('p', { class: 'fine', text: `${code.slots} colours a round, so each LED shows its number every ${(code.slots * S.project.walk.period / 1000).toFixed(1)} s. Walk slowly: an LED must stay in view for a whole round to be read.` }));
+    if (v.pattern) f.append(h('p', { class: 'note', text: `Played ${new Date(v.pattern.at).toLocaleString()} for ${v.pattern.seconds.toFixed(0)} s at ${v.pattern.rate.toFixed(1)} colours a second${v.pattern.late ? `, ${v.pattern.late} late` : ''}.` }));
+    f.append(h('div', { class: 'btnrow' }, h('button', { class: 'btn ' + (v.walk ? '' : 'primary'), disabled: !!S.busy, onclick: () => playPattern(v) }, 'Play pattern')));
+    f.append(h('div', { class: 'step-title', text: '2. Video' }));
+    if (v.video) f.append(h('p', { class: 'note', text: `${v.video.name}, ${v.video.w} x ${v.video.h}, ${v.video.duration.toFixed(1)} s${v.video.fps ? `, ${v.video.fps.toFixed(0)} fps` : ''}` }));
+    f.append(h('p', { class: 'fine', text: 'Reading plays the video at half speed so no frame is missed. Keep this tab visible.' }));
+    const row = h('div', { class: 'btnrow' }, h('button', { class: 'btn ' + (!v.walk ? 'primary' : ''), disabled: !!S.busy, onclick: () => { S.pickFor = v.id; $('fileVideo').value = ''; $('fileVideo').click(); } }, v.video ? 'Replace video' : 'Attach video'));
+    if (S.files.has(v.id) && !S.busy) row.append(h('button', { class: 'btn', onclick: () => decodeWalkView(v, S.files.get(v.id)) }, 'Read again'));
+    f.append(row);
+    if (S.busy && S.busy.view === v.id && S.busy.kind === 'decode') {
+      f.append(h('div', { class: 'meter' }, h('i', { id: 'decMeter', style: `width:${Math.round(S.busy.frac * 100)}%` })));
+      f.append(h('p', { class: 'fine', id: 'decText', text: S.busy.text || '' }));
+      f.append(h('button', { class: 'btn tiny', onclick: () => S.abort && S.abort.abort() }, 'Stop'));
+    }
+    const st = viewStats(v);
+    if (st) {
+      const w = v.walk;
+      f.append(h('div', { class: 'step-title', text: '3. LEDs identified' }));
+      const dl = h('dl', { class: 'stat' }), add = (k, val) => dl.append(h('dt', { text: k }), h('dd', { text: val }));
+      add('Identified', `${st.found} of ${st.total}`);
+      add('Sightings', `${w.obs.length.toLocaleString()} across ${v.video.frames} frames`);
+      add('Rounds found', String(w.stats.cycles));
+      add('Codes read', `${w.stats.codesRead.toLocaleString()} (${w.stats.codesFailed} failed the check)`);
+      add('Frames a colour', String(w.stats.slotFrames));
+      add('Spots a frame', String(w.stats.blobsPerFrame));
+      if (v.video.skipped) add('Frames skipped', String(v.video.skipped));
+      f.append(dl);
+      for (const x of v.warnings || []) f.append(h('p', { class: 'note warn', text: x }));
+      if (st.missing.length) f.append(h('div', { class: 'fine', text: 'Never identified:' }), h('div', { class: 'missing', text: ranges(st.missing) }));
+      const few = w.perId.filter(p => p[1] < 30).map(p => p[0]);
+      if (few.length) f.append(h('div', { class: 'fine', text: 'Seen in fewer than 30 frames:' }), h('div', { class: 'missing', text: ranges(few) }));
+    }
+  }
+  async function playPattern(v) {
+    if (S.busy) return;
+    let c; try { c = conn(); } catch (e) { toast(explain(e)); return; }
+    const ov = $('runOverlay'), big = $('runBig'), text = $('runText'), meter = $('runMeter');
+    const ac = new AbortController(); S.abort = ac; S.busy = { view: v.id, kind: 'run' };
+    ov.hidden = false; meter.parentElement.hidden = true; big.textContent = '0'; text.textContent = 'Starting the pattern';
+    renderView();
+    try {
+      const count = seqOpts().count;
+      const r = await WL.runPattern(c, count, { period: S.project.walk.period, bri: seqOpts().bri }, {
+        signal: ac.signal,
+        onSlot: p => { big.textContent = Math.floor(p.seconds) + ' s'; text.textContent = `Playing the code, ${p.rate.toFixed(1)} colours a second${p.late ? `, ${p.late} late` : ''}. Record and walk slowly round the object, then press Stop.`; }
+      });
+      const sec = r.slots * r.period / 1000;
+      v.pattern = { at: new Date().toISOString(), count, period: r.period, slots: r.slots, seconds: sec, rate: r.slots / Math.max(1e-3, sec), late: r.late, warnings: r.warnings };
+      toast('Pattern stopped and WLED put back. Attach the video next.', 6000);
+    } catch (e) { toast(explain(e), 6000); }
+    ov.hidden = true; meter.parentElement.hidden = false; S.busy = null; S.abort = null; changed();
+  }
+  async function decodeWalkView(v, file) {
+    if (S.busy) return;
+    const count = v.pattern ? v.pattern.count : seqOpts().count;
+    const ac = new AbortController(); S.abort = ac; S.busy = { view: v.id, kind: 'decode', frac: 0, text: 'Opening the video' };
+    renderView();
+    let lastPaint = 0;
+    try {
+      const r = await WK.decodeWalk(file, count, {
+        signal: ac.signal,
+        onProgress: (stage, frac, text) => {
+          S.busy.frac = frac; S.busy.text = text;
+          const now = performance.now(); if (now - lastPaint < 120) return; lastPaint = now;
+          const m = $('decMeter'), t = $('decText'); if (m) m.style.width = Math.round(frac * 100) + '%'; if (t) t.textContent = text;
+        }
+      });
+      Object.assign(v, { video: r.video, work: r.work, keys: r.keys, warnings: r.warnings, walk: { count, obs: r.obs, perId: r.perId, stats: r.stats, colors: r.colors } });
+      S.keyIdx = Math.floor(r.keys.length / 2); S.images.clear();
+      const st = viewStats(v); toast(`${st.found} of ${st.total} LEDs identified in ${v.name}.`);
+    } catch (e) { toast(explain(e), 8000); }
+    S.busy = null; S.abort = null; changed(); fit();
+  }
+
+  async function runCapture(v) {
+    if (S.busy) return;
+    if (v.dets && !confirm('Running again replaces this view’s capture and its LEDs. Go ahead?')) return;
+    let c;
+    try { c = conn(); } catch (e) { toast(explain(e)); return; }
+    const opts = seqOpts(), ov = $('runOverlay'), big = $('runBig'), text = $('runText'), meter = $('runMeter');
+    const ac = new AbortController(); S.abort = ac; S.busy = { view: v.id, kind: 'run' };
+    ov.hidden = false; renderView();
+    try {
+      const state = await c.state(), { warnings } = C.readSegments(state, opts.count);
+      if (warnings.length && !confirm('WLED is set up in a way that changes the LED order:\n\n' + warnings.join('\n') + '\n\nRun anyway?')) throw new DOMException('Stopped', 'AbortError');
+      for (let s = 5; s > 0; s--) {
+        big.textContent = s; text.textContent = 'Start recording now. Keep the phone still until the closing flash.'; meter.style.width = '0%';
+        await new Promise((res, rej) => { const t = setTimeout(res, 1000); ac.signal.addEventListener('abort', () => { clearTimeout(t); rej(new DOMException('Stopped', 'AbortError')); }, { once: true }); });
+      }
+      const log = await WL.runSequence(c, opts, {
+        signal: ac.signal,
+        onEvent: (ev, k, n) => {
+          meter.style.width = ((k + 1) / n * 100).toFixed(1) + '%';
+          if (ev.k === 'led') { big.textContent = ev.i; text.textContent = `LED ${ev.i + 1} of ${opts.count}`; }
+          else if (ev.k === 'flash') { big.textContent = '★'; text.textContent = 'Flash'; }
+          else { big.textContent = '·'; text.textContent = k > 3 ? 'Nearly done. Keep recording.' : 'Dark'; }
+        }
+      });
+      Object.assign(v, { log, video: null, work: null, flashes: null, dets: null, over: {}, bg: null, warnings: [], drift: null });
+      S.images.delete(v.id); S.files.delete(v.id);
+      toast('Done. Stop recording, then attach the video to this view.', 6000);
+    } catch (e) { toast(explain(e), 6000); }
+    ov.hidden = true; S.busy = null; S.abort = null; changed();
+  }
+  $('btnStopRun').addEventListener('click', () => S.abort && S.abort.abort());
+
+  /* -------------------------------------------------------------- decode */
+  $('fileVideo').addEventListener('change', () => {
+    const file = $('fileVideo').files[0], v = allViews().map(e => e.v).find(x => x.id === S.pickFor);
+    if (file && v) { S.files.set(v.id, file); if (v.kind === 'walk') decodeWalkView(v, file); else decode(v, file); }
+  });
+  async function decode(v, file) {
+    if (S.busy) return;
+    const events = v.log ? v.log.events : C.schedule(seqOpts()).events;
+    const ac = new AbortController(); S.abort = ac; S.busy = { view: v.id, kind: 'decode', frac: 0, text: 'Opening the video' };
+    renderView();
+    let lastPaint = 0;
+    try {
+      const r = await V.decodeView(file, events, {
+        signal: ac.signal, minConf: S.project.minConf,
+        onProgress: (stage, frac, text) => {
+          S.busy.frac = stage === 'scan' ? frac * 0.25 : 0.25 + frac * 0.75; S.busy.text = text;
+          const now = performance.now(); if (now - lastPaint < 120) return; lastPaint = now;
+          const m = $('decMeter'), t = $('decText'); if (m) m.style.width = Math.round(S.busy.frac * 100) + '%'; if (t) t.textContent = text;
+        }
+      });
+      Object.assign(v, { video: r.video, work: r.work, flashes: r.flashes, rate: r.rate, drift: r.drift, dets: r.dets, bg: r.bg, warnings: r.warnings, over: {} });
+      S.images.delete(v.id);
+      const st = viewStats(v); toast(`${st.found} of ${st.total} LEDs found in ${v.name}.`);
+    } catch (e) { toast(explain(e), 8000); }
+    S.busy = null; S.abort = null; changed(); fit();
+  }
+
+  /* --------------------------------------------------------------- canvas */
+  const cv = $('canvas'), ctx = cv.getContext('2d');
+  let dpr = 1, drawQ = false;
+  function resize() { const r = cv.getBoundingClientRect(); dpr = window.devicePixelRatio || 1; cv.width = Math.max(1, r.width * dpr); cv.height = Math.max(1, r.height * dpr); draw(); }
+  function img(v) {
+    const key = v && v.kind === 'walk' ? v.keys[S.keyIdx] : null, src = v && (v.kind === 'walk' ? key && key.src : v.bg);
+    if (!src) return null;
+    const ik = v.id + (key ? ':' + S.keyIdx : '');
+    let im = S.images.get(ik);
+    if (!im) { im = new Image(); im.onload = draw; im.src = src; S.images.set(ik, im); }
+    return im.complete && im.naturalWidth ? im : null;
+  }
+  function fit() {
+    const v = curView(), r = cv.getBoundingClientRect();
+    if (!v || !v.work) { S.cam = { x: 0, y: 0, z: 1 }; draw(); return; }
+    const z = Math.min((r.width - 40) / v.work.w, (r.height - 40) / v.work.h);
+    S.cam = { z, x: v.work.w / 2 - r.width / 2 / z, y: v.work.h / 2 - r.height / 2 / z }; draw();
+  }
+  const toScreen = (x, y) => [(x - S.cam.x) * S.cam.z, (y - S.cam.y) * S.cam.z];
+  const fromScreen = (x, y) => [x / S.cam.z + S.cam.x, y / S.cam.z + S.cam.y];
+  function draw() { if (drawQ) return; drawQ = true; requestAnimationFrame(() => { drawQ = false; paint(); }); }
+  /** What to draw: a tripod view's detections, or the LEDs identified in a walk-around keyframe. */
+  function marks(v) {
+    if (v.kind !== 'walk') return v.dets || [];
+    const k = v.keys && v.keys[S.keyIdx]; if (!k || !v.walk) return [];
+    return v.walk.obs.filter(o => o[0] === k.f).map(o => ({ i: o[1], x: o[2], y: o[3], conf: 1, walk: true }));
+  }
+  function paint() {
+    const v = curView();
+    $('empty').hidden = allViews().some(e => e.v.log || e.v.dets || e.v.pattern || e.v.walk) || !!(v && v.kind === 'walk');
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+    if (!v || !v.work) {
+      if (v && $('empty').hidden) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#9aa6a0'; ctx.font = '15px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(S.busy && S.busy.view === v.id && S.busy.kind === 'decode' ? 'Reading the video...' : v.kind === 'walk' ? 'Play the pattern, film a slow walk round the object, then attach the video.' : 'Attach this view’s video to see the LEDs it found.', cv.width / dpr / 2, cv.height / dpr / 2);
+      }
+      return;
+    }
+    ctx.setTransform(dpr * S.cam.z, 0, 0, dpr * S.cam.z, -S.cam.x * S.cam.z * dpr, -S.cam.y * S.cam.z * dpr);
+    const im = img(v), dim = +$('photoDim').value / 100;
+    if (im) { ctx.globalAlpha = dim; ctx.drawImage(im, 0, 0, v.work.w, v.work.h); ctx.globalAlpha = 1; }
+    else { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, v.work.w, v.work.h); }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const labels = $('showLabels').checked, rad = Math.max(3, Math.min(9, 6 * Math.sqrt(S.cam.z)));
+    ctx.font = '11px ui-monospace, Menlo, Consolas, monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    for (const d of marks(v)) {
+      if (d.x == null) continue;
+      const ok = isOk(v, d), hand = v.over && v.over[d.i] != null;
+      if (!ok && !hand && d.conf < 0.05) continue;   // nothing there: the brightest speck of noise
+      const [sx, sy] = toScreen(d.x, d.y);
+      ctx.lineWidth = d.i === S.hover ? 3 : 1.75;
+      ctx.strokeStyle = ok ? (d.conf > 0.7 ? '#3fe0bd' : '#ffd166') : '#ff6b6b';
+      ctx.beginPath(); ctx.arc(sx, sy, rad, 0, Math.PI * 2); ctx.stroke();
+      if (!ok) { ctx.beginPath(); ctx.moveTo(sx - rad * 0.7, sy - rad * 0.7); ctx.lineTo(sx + rad * 0.7, sy + rad * 0.7); ctx.moveTo(sx + rad * 0.7, sy - rad * 0.7); ctx.lineTo(sx - rad * 0.7, sy + rad * 0.7); ctx.stroke(); }
+      if (hand) { ctx.fillStyle = ctx.strokeStyle; ctx.fillRect(sx + rad - 1, sy - rad - 3, 4, 4); }
+      if (labels && (ok || d.i === S.hover)) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; const t = String(d.i), w = ctx.measureText(t).width; ctx.fillRect(sx + rad + 2, sy - 7, w + 4, 14); ctx.fillStyle = '#fff'; ctx.fillText(t, sx + rad + 4, sy); }
+    }
+  }
+  function detAt(sx, sy) {
+    const v = curView(); if (!v) return null;
+    let best = null, bd = 14 * 14;
+    for (const d of marks(v)) { if (d.x == null || (d.conf < 0.05 && !(v.over && v.over[d.i] != null))) continue; const [x, y] = toScreen(d.x, d.y), dd = (x - sx) ** 2 + (y - sy) ** 2; if (dd < bd) { bd = dd; best = d; } }
+    return best;
+  }
+  let drag = null;
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); drag = { x: e.offsetX, y: e.offsetY, cx: S.cam.x, cy: S.cam.y, moved: false }; });
+  cv.addEventListener('pointermove', e => {
+    if (drag) {
+      const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+      if (drag.moved) { S.cam.x = drag.cx - dx / S.cam.z; S.cam.y = drag.cy - dy / S.cam.z; draw(); }
+      return;
+    }
+    const d = detAt(e.offsetX, e.offsetY), hv = d ? d.i : null;
+    if (hv !== S.hover) {
+      S.hover = hv; draw();
+      const v = curView();
+      $('hint').replaceChildren(...(d && d.walk ? [h('span', { text: `LED ${d.i}` })] : d ? [h('span', { text: `LED ${d.i}: confidence ${d.conf.toFixed(2)}${d.ratio != null ? `, next blob ${Math.round(d.ratio * 100)}% as bright` : ''}. ${isOk(v, d) ? 'Click to drop it.' : 'Click to keep it.'}` })] : []));
+    }
+  });
+  cv.addEventListener('pointerup', e => {
+    const dr = drag; drag = null;
+    if (!dr || dr.moved) return;
+    const d = detAt(e.offsetX, e.offsetY), v = curView();
+    if (!d || !v || d.walk) return;
+    const want = !isOk(v, d);
+    v.over = v.over || {};
+    const auto = !d.noFrames && d.conf >= S.project.minConf;
+    if (want === auto) delete v.over[d.i]; else v.over[d.i] = want;
+    changed();
+  });
+  cv.addEventListener('wheel', e => {
+    e.preventDefault();
+    const [wx, wy] = fromScreen(e.offsetX, e.offsetY), f = Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015));
+    S.cam.z = Math.max(0.02, Math.min(40, S.cam.z * f)); S.cam.x = wx - e.offsetX / S.cam.z; S.cam.y = wy - e.offsetY / S.cam.z; draw();
+  }, { passive: false });
+  cv.addEventListener('pointerleave', () => { if (S.hover != null) { S.hover = null; $('hint').replaceChildren(); draw(); } });
+  window.addEventListener('keydown', e => { if (e.target.closest('input,select,textarea')) return; if (e.key === 'f' || e.key === 'F') fit(); });
+  $('photoDim').addEventListener('input', draw);
+  $('showLabels').addEventListener('change', draw);
+  $('minConf').addEventListener('input', () => { S.project.minConf = +$('minConf').value / 100; $('minConfOut').textContent = S.project.minConf.toFixed(2); changed(); });
+  new ResizeObserver(resize).observe($('canvasWrap'));
+
+  /* -------------------------------------------------------------- header */
+  $('btnNew').addEventListener('click', () => { if (allViews().some(e => e.v.log || e.v.dets) && !confirm('Start a new capture project? Save this one first if you want to keep it.')) return; load(newProject()); save(); });
+  $('btnSave').addEventListener('click', () => { download(fileSafe(S.project.name) + '.led3d.json', JSON.stringify(S.project)); $('saveState').textContent = 'Saved to file'; });
+  $('btnOpen').addEventListener('click', () => { $('fileProject').value = ''; $('fileProject').click(); });
+  $('fileProject').addEventListener('change', async () => {
+    const f = $('fileProject').files[0]; if (!f) return;
+    try { load(JSON.parse(await f.text())); save(); toast('Opened ' + f.name); } catch (e) { toast(explain(e), 6000); }
+  });
+
+  function renderAll() { bindSetup(); renderSessions(); renderView(); renderViewBar(); draw(); }
+  function changed() { renderSessions(); renderView(); renderViewBar(); draw(); save(); }
+
+  /* ---------------------------------------------------------------- start */
+  try { if (!/[?&]fresh\b/.test(location.search)) { const p = localStorage.getItem(KEY); if (p) S.project = Object.assign(newProject(), JSON.parse(p)); } } catch (_) {}
+  if (!S.project.sessions || !S.project.sessions.length) S.project = newProject();
+  S.view = allViews()[0].v.id;
+  renderAll(); resize(); fit();
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => { /* offline install is optional */ });
+  window.LM.captureApp.api = { load, fit, decode, runCapture, curView, viewStats, toScreen };
+})();
+</script>
+</body>
+</html>
